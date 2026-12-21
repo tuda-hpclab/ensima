@@ -65,6 +65,7 @@ Key test files:
 | `test_pareto.py` | Pareto frontier computation |
 | `test_progress.py` | Simulation progress watcher |
 | `test_csv_parser.py` | CSV parsing utilities |
+| `test_custom_simulation.py` | Custom simulation interface (serial, parallel, cold start, failures) |
 | `test_license.py` | License server management |
 
 ---

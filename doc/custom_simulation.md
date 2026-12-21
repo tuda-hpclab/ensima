@@ -2,6 +2,13 @@
 
 ENSIMA is not limited to OpenForm. Any simulation can be plugged in by subclassing two abstract base classes and passing them to `main()`.
 
+A complete, runnable example lives in [`examples/custom_simulation/`](../examples/custom_simulation/): a toy "solver" called as an external program, its simulation and file-modifier classes, custom arguments and a run script. It is exercised by [`test/test_custom_simulation.py`](../test/test_custom_simulation.py).
+
+```sh
+python examples/custom_simulation/run.py                       # serial
+python examples/custom_simulation/run.py --parallel_samples 2  # parallel
+```
+
 ---
 
 ## Overview
@@ -37,22 +44,13 @@ END
 Rules:
 - A `$ Row Format:` line must be present, followed immediately by a `$`-prefixed line listing column names separated by commas.
 - Data rows sit between `START` and `END` markers.
-- **Column names must match `--x_fields` and `--y_fields` exactly** — the parser maps columns by name.
-- Extra columns are allowed and ignored.
+- **Column names must match `--x_fields` and `--y_fields` exactly** — the parser maps columns by name, so their order does not matter.
+- Extra columns are allowed and ignored. Rows with a missing or non-numeric value in an x or y column are skipped.
+- An optional `type` column labels each row with a job name. If it is present, only the rows of the current `--jobname` are used for training; otherwise all rows are used.
 
-**Cold start.** If you have no prior results the CSV can have an empty data section — headers and `START`/`END` with no data rows. The optimizer falls back to random sampling until enough data has been collected to fit the surrogate model.
+**Cold start.** If you have no prior results, the CSV can have an empty data section — headers and `START`/`END` with no data rows. The first samples are then drawn at random from the search space. Because the search space cannot be derived from data in that case, every continuous x field needs bounds via `--user_constraints` (ENSIMA stops with an error naming the missing fields otherwise). The same applies when the CSV holds a single row.
 
-**Appending results.** Each simulation run must append its result to the CSV so the surrogate model stays current across restarts. This is the responsibility of `run()` — call the helper below before returning `y`:
-
-```python
-def append_result(csv_path: str, x_row: list, y_row: list):
-    with open(csv_path) as f:
-        lines = f.readlines()
-    end_idx = next(i for i, line in enumerate(lines) if line.strip() == "END")
-    lines.insert(end_idx, ",".join(str(v) for v in x_row + y_row) + "\n")
-    with open(csv_path, "w") as f:
-        f.writelines(lines)
-```
+**Appending results.** Each simulation run should append its result to the CSV so the surrogate model stays current across restarts. Call `self.append_result(y, lock)` from `run()` (see below): it matches values to columns by name, fills a `type` column with the job name if there is one, and holds the lock while writing so parallel runs cannot overwrite each other.
 
 ---
 
@@ -70,18 +68,14 @@ from ensima.classes.base_simulation import BaseSimulation
 class MySimulation(BaseSimulation):
 
     def run(self, file_modifier, lock, type_filter: bool = False) -> np.ndarray:
-        params = dict(zip(self.args.x_fields, self.next_sample[-1].tolist()))
-
-        # 1. Write parameters into input files (if a file modifier is provided)
-        if file_modifier is not None:
-            file_modifier.set_design_parameters(params)
+        # 1. Write the proposed parameters into the input file(s), holding the lock
+        params = self.write_parameters(file_modifier, lock)   # {x_field: value}
 
         # 2. Run the simulation
         y = self._run(params)
 
-        # 3. Append result to the CSV so the model stays current across restarts
-        append_result(self.args.output, self.next_sample[-1].tolist(), y[0].tolist())
-
+        # 3. Append the result to the CSV (holding the lock)
+        self.append_result(y, lock)
         return y
 
     def _run(self, params: dict) -> np.ndarray:
@@ -93,16 +87,37 @@ class MySimulation(BaseSimulation):
           Python API:   result = my_solver_lib.run(params)
           remote call:  result = client.evaluate(params)
 
-        Read the result from wherever the simulator writes it (output file, stdout,
-        database row, …) and return np.array([[out1, out2, ...]]).
-
-        On failure, return np.full((1, n_outputs), np.nan) so the surrogate model
-        skips the point gracefully instead of crashing.
+        On failure, return np.full((1, n_outputs), np.nan): the optimizer
+        logs a warning and does not train on that sample.
         """
         raise NotImplementedError
 ```
 
-**Important:** `--jobname` must be set in your run script. It is the simulation job name used as a label in the CSV. Without it, ENSIMA runs a built-in dummy loop instead of calling your simulation.
+What the base class provides:
+
+| Member | Purpose |
+|---|---|
+| `self.args`, `self.next_sample`, `self.iteration` | Arguments, the proposed sample (shape `(1, n_x)`) and the run number (unique across parallel runs). |
+| `self.parameters()` | The proposed sample as `{x_field: value}`. |
+| `self.write_parameters(file_modifier, lock)` | Calls `file_modifier.set_design_parameters(...)` while holding the lock; returns the parameters. Does nothing if `file_modifier` is `None`. |
+| `self.append_result(y, lock)` | Appends the sample and its outputs to `--output`, holding the lock. |
+| `progress()` | Optional. Percent of the run that completed (default `100`). Shown in the results table. |
+| `cleanup()` | Optional. Remove temporary files of the run. Called after each run. |
+| `before_optimization(args)` / `after_optimization(args)` | Optional class methods, called **once** before the first and after the last iteration (also after an error), e.g. to start and stop a license server. |
+| `default_constraints` | Optional class attribute: search-space bounds for x fields that have no `--user_constraints` entry. |
+| `manages_lock` | Advanced, see below. Default `False`. |
+
+### Parallel runs (`--parallel_samples > 1`)
+
+Simulations run in separate processes. Your classes must be defined at module level (so they can be pickled), and all runs share one `lock`:
+
+- Use the lock (or the helpers above) whenever you touch files shared by all runs — the input file and the results CSV.
+- If your simulator reads the shared input file *later* (after `write_parameters` returned), another run may overwrite it in between. Either hold the lock until the simulator has read it, or copy the input file to a per-run file while holding the lock and run the simulator on the copy — that is what the [example](../examples/custom_simulation/simulation.py) does.
+- `manages_lock = True` is only for simulations that need the lock to stay held after the file modifier is constructed and release it themselves (the built-in OpenForm workflow does this). With the default `False`, the optimizer releases it right away.
+
+When running serially, `lock` is `None`; the helpers handle that.
+
+**Job name.** Passing `simulation_class` to `main()` always runs your simulation. If `--jobname` is not set, it defaults to `custom`; it is used for the default input-file name, the `type` label in the CSV and the names of result files.
 
 ---
 
@@ -112,10 +127,16 @@ Create a file in your project and subclass `BaseFileModifier` from `ensima.class
 
 ```python
 # my_project/file_modifier.py
+import os
 from ensima.classes.base_file_modifier import BaseFileModifier
 
 
 class MyFileModifier(BaseFileModifier):
+
+    @classmethod
+    def input_path(cls, args) -> str:
+        """Which file to modify. Default: <path>/<jobname>.dat"""
+        return os.path.join(args.path, "input.cfg")
 
     def set_design_parameters(self, parameters: dict) -> None:
         """Write the proposed parameter values into the simulator's input file."""
@@ -126,40 +147,46 @@ class MyFileModifier(BaseFileModifier):
             content = content.replace(f"${{{key}}}", str(value))
         with open(self.input_file, "w") as f:
             f.write(content)
+
+    def get_design_parameters(self) -> dict:
+        """Optional: read the current values back from the file."""
+        ...
 ```
 
-`BayesianOptimization` constructs the file modifier as:
+`BayesianOptimization` constructs the file modifier once per simulation as:
 
 ```python
 MyFileModifier(
-    os.path.join(args.path, args.jobname + ".dat"),
+    MyFileModifier.input_path(args),
     log_level=args.log_level,
+    prefix="Iteration i/n",
 )
 ```
 
-So `args.path` and `args.jobname` determine which file is opened. Adjust `set_design_parameters` to match your input file format.
+If your `__init__` takes other arguments, keep accepting `log_level` and `prefix` as keyword arguments. If you pass no `file_modifier_class` to `main()`, `run()` receives `None`.
 
 ---
 
 ## 4. `args.py` — custom command-line arguments (optional)
 
-If your simulation needs flags beyond ENSIMA's built-in list, extend `parse_arguments`:
+If your simulation needs flags beyond ENSIMA's built-in list, parse them first and hand the rest to ENSIMA's `parse_arguments` (which rejects unknown flags):
 
 ```python
 # my_project/args.py
-from ensima.helpers.parse_args import parse_arguments as _parse_arguments
 import argparse
+import sys
+from ensima.helpers.parse_args import parse_arguments as ensima_parse_arguments
 
 
 def parse_arguments(arg_list=None):
-    args = _parse_arguments(arg_list)
-
+    if arg_list is None:
+        arg_list = sys.argv[1:]
     parser = argparse.ArgumentParser(add_help=False)
-    parser.add_argument("--solver_binary", type=str, required=True)
-    parser.add_argument("--config_template", type=str, required=True)
-    extra, _ = parser.parse_known_args(arg_list)
-    args.__dict__.update(vars(extra))
+    parser.add_argument("--solver_binary", type=str, default="my_solver")
+    extra, remaining = parser.parse_known_args(arg_list)
 
+    args = ensima_parse_arguments(remaining)
+    args.__dict__.update(vars(extra))
     return args
 ```
 
@@ -171,7 +198,7 @@ Rather than a long command line, prepare a small Python script that hard-codes a
 
 ```python
 # my_run.py
-from ensima.helpers.parse_args import parse_arguments  # or your extended version
+from my_project.args import parse_arguments   # or ensima.helpers.parse_args
 from ensima.optimize import main
 
 from my_project.simulation import MySimulation
@@ -179,9 +206,10 @@ from my_project.file_modifier import MyFileModifier  # omit if not needed
 
 if __name__ == "__main__":
     args = parse_arguments([
-        "-j",           "my_job",       # required: triggers the real simulation path
+        "-j",           "my_job",
         "--x_fields",   "param1", "param2",
         "--y_fields",   "output1", "output2",
+        "--user_constraints", '{"param1": [0, 2], "param2": [0, 2]}',
         "--path",       "/path/to/job/directory",
         "--output",     "/path/to/results.csv",
         "--iterations", "20",
@@ -200,3 +228,5 @@ Run it with:
 ```sh
 python my_run.py
 ```
+
+The OpenForm-specific machinery (license server, progress log parsing, cleanup of solver files, `Rp`/`Fr` default constraints) lives in the built-in `Simulation` class and is not used by custom simulations.

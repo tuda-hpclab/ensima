@@ -157,6 +157,8 @@ ensima/
 ├── optimize.py               Entry point: argument parsing and main optimization loop
 ├── classes/
 │   ├── acquisition_function.py   EI and HGAL acquisition functions
+│   ├── base_file_modifier.py     Interface for custom file modifiers
+│   ├── base_simulation.py        Interface for custom simulations
 │   ├── bayesian_optimization.py  Main BO orchestration class
 │   ├── execute.py                Shell command execution and logging
 │   ├── expert.py                 Expert model wrapper
@@ -169,7 +171,7 @@ ensima/
 │   ├── print.py                  Rich-based console output
 │   ├── progress_watcher.py       Monitors simulation log files for progress
 │   ├── search_space.py           Search space construction (grid/random)
-│   └── simulation.py             Simulation execution and result parsing
+│   └── simulation.py             OpenForm simulation execution and result parsing
 └── helpers/
     ├── adjust_args_cluster.py    Adjusts paths/args for HPC cluster environments
     ├── clustering.py             Clustering utilities for MoE
@@ -201,7 +203,15 @@ examples/
 ├── example_train.py                       Train a GP model on benchmark CSV data
 ├── example_train_subset.py                Train on a filtered subset of the data
 ├── example_detailed_training.py           Step-by-step GP training walkthrough
-└── example_plot.py                        Plot optimization results
+├── example_plot.py                        Plot optimization results
+└── custom_simulation/                     ENSIMA with a custom (non-OpenForm) simulation
+    ├── run.py                             Run script (copies templates into a working dir)
+    ├── simulation.py                      BaseSimulation subclass calling the toy solver
+    ├── file_modifier.py                   BaseFileModifier subclass for the toy input file
+    ├── args.py                            Extra command-line arguments
+    ├── toy_solver.py                      Stand-in for an external simulator
+    ├── toy.cfg                            Input file template
+    └── results.csv                        Results CSV template
 
 
 ================================================================================
@@ -221,6 +231,7 @@ test/
 │   ├── BSaeule_DX56D-Results_01.csv
 │   └── Results-CylindricalCup_23-05-02.csv
 ├── test_csv_parser.py           Tests for CSV parsing utilities
+├── test_custom_simulation.py    Custom simulation interface (serial, parallel, cold start)
 ├── test_license.py              Tests for license server management
 ├── test_moe.py                  Tests for Mixture of Experts model
 ├── test_optimization.py         Integration tests for the full BO workflow

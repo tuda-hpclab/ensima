@@ -82,9 +82,13 @@ args = parse_arguments([
 ])
 ```
 
+If the license server does not run as a service, also pass `--license_rlm /path/to/rlm` (or set the `ENSIMA_LICENSE_RLM` environment variable) so `ensima` can start it.
+
 Replace every path and the license server address with the values that apply to your machine or cluster. Because the paths are passed explicitly, they override any defaults and no further adaptation is needed.
 
 Alternatively, `ensima/helpers/adjust_args_cluster.py` provides a helper that rewrites paths and license settings based on the machine's hostname, as shown in [`examples/example_moe_optimization.py`](./examples/example_moe_optimization.py). Both approaches are equivalent — the hostname-based helper only makes sense if you want a single script to run unchanged across multiple known machines.
+
+To optimize a simulation other than OpenForm, see [doc/custom_simulation.md](./doc/custom_simulation.md) and the runnable example in [`examples/custom_simulation/`](./examples/custom_simulation/).
 
 <p align="right"><a href="#ensima">⬆</a></p>
 
