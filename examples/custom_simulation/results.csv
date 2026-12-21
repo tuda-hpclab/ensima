@@ -1,0 +1,20 @@
+$---------------------------------------------------------------
+$ Results of the toy simulation (custom simulation example)
+$
+$ Input parameters:
+$ param1 : first input parameter
+$ param2 : second input parameter
+$
+$ Output targets:
+$ output1 : (param1 - 0.7)^2 + (param2 - 1.1)^2
+$ output2 : |param1 * param2 - 0.8|
+$
+$ Row Format:
+$ param1 , param2 , output1 , output2 ,
+$---------------------------------------------------------------
+START
+0.5 , 1.2 , 0.050000 , 0.200000
+1.0 , 0.9 , 0.130000 , 0.100000
+0.3 , 1.8 , 0.650000 , 0.260000
+1.2 , 0.7 , 0.410000 , 0.040000
+END
