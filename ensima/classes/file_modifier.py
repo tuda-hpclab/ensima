@@ -78,6 +78,21 @@ class FileModifier(BaseFileModifier):
         self.get_blank_thickness()
         self.get_title()
 
+    def get_design_parameters(self) -> dict:
+        """
+        Current design parameter values read from the input files.
+
+        Returns:
+            dict: parameter name ("Rp", "p", "Fr", "db", "D") → value. If a
+            parameter occurs several times in the .dat file, the first value is
+            returned.
+        """
+        current = {}
+        for param, entry in self.design_parameters.items():
+            values = entry.get("values")
+            current[param] = values[0] if isinstance(values, list) else values
+        return current
+
     def _update_title(self):
 
         parameters = ["Rp", "D", "p", "Fr", "db"]

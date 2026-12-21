@@ -29,11 +29,12 @@ from ensima.classes.execute import (
     write_signal,
 )
 from ensima.classes.file_modifier import FileModifier
+from ensima.classes.license_server import LicenseServer
 from ensima.classes.logger import Logger
 from ensima.classes.progress_watcher import ProgressWatcher
-from ensima.helpers.misc import safe_remove
+from ensima.helpers.misc import delete_matching, safe_remove
 from ensima.helpers.parse_results import csv_parser_path
-from ensima.helpers.read_data import read_data
+from ensima.helpers.read_data import read_data, read_last_progress
 from ensima.helpers.units import convert_seconds_to_hms
 
 
@@ -50,6 +51,46 @@ class Simulation(BaseSimulation):
         prefix: A status prefix string for logging.
         logger: Logger instance.
     """
+
+    # The optimizer acquires the lock before creating the FileModifier; it is
+    # released by the ProgressWatcher once OFsolve has read the input files.
+    manages_lock = True
+
+    # OpenForm-specific search-space defaults (overridden by --user_constraints)
+    default_constraints = {
+        "Rp": [
+            124, 125, 140, 150, 152, 153, 158, 165, 170, 180, 185, 200,
+            210, 220, 235, 260, 263, 300, 325, 336, 350, 365, 420.0,
+        ],  # fmt: skip
+        "Fr": (0.01, 10.0),
+    }
+
+    # License server started in before_optimization (main process only)
+    _license_server = None
+
+    @classmethod
+    def before_optimization(cls, args: Namespace) -> None:
+        """Remove stale signal files and start the license server once."""
+        safe_remove(f"{args.path}/{args.jobname}*.sig")
+        cls._license_server = LicenseServer(args, True)
+        cls._license_server.start()
+
+    @classmethod
+    def after_optimization(cls, args: Namespace) -> None:
+        """Stop the license server started in before_optimization."""
+        if cls._license_server is not None:
+            cls._license_server.stop()
+            cls._license_server = None
+
+    def progress(self) -> float:
+        """Progress of the last OFsolve run, read from its log file."""
+        step, progress = read_last_progress(f"{self.args.path}/{self.result}.log")
+        self.logger.debug(f"Simulation ended at step {step} with progress {progress}%")
+        return progress
+
+    def cleanup(self) -> None:
+        """Delete the files of the last run (<path>/<jobname>_<n>.*)."""
+        delete_matching(f"{self.args.path}/{self.result}.*", self.logger)
 
     def __init__(
         self,
