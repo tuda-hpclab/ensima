@@ -18,6 +18,7 @@ import time
 import pytest
 
 from ensima.classes.license_server import LicenseServer
+from ensima.helpers.adjust_args_cluster import adjust_args_for_local_host
 from ensima.helpers.parse_args import parse_arguments
 
 LOGGER = logging.getLogger(__name__)
@@ -29,7 +30,7 @@ def test_license() -> None:
 
     try:
         args = parse_arguments(["-l", "DEBUG"])
-        licenser_server = LicenseServer(args)
+        licenser_server = LicenseServer(adjust_args_for_local_host(args))
         licenser_server.start()
         time.sleep(5)
         licenser_server.logger.debug("Content of log file:")
@@ -51,7 +52,7 @@ def test_license() -> None:
 
 if __name__ == "__main__":
     args = parse_arguments(["-l", "DEBUG"])
-    licenser_server = LicenseServer(args)
+    licenser_server = LicenseServer(adjust_args_for_local_host(args))
     licenser_server.start()
     time.sleep(10)
     licenser_server.logger.debug("Content of log file:")

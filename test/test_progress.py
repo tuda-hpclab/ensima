@@ -21,6 +21,7 @@ from ensima.classes.execute import execute_background, execute_block
 from ensima.classes.license_server import LicenseServer
 from ensima.classes.logger import Logger
 from ensima.classes.progress_watcher import ProgressWatcher
+from ensima.helpers.adjust_args_cluster import adjust_args_for_local_host
 from ensima.helpers.parse_args import parse_arguments
 
 LOGGER = logging.getLogger(__name__)
@@ -45,7 +46,7 @@ def test_progress() -> None:
 
     try:
         # Start the license server
-        licenser_server = LicenseServer(args, True)
+        licenser_server = LicenseServer(adjust_args_for_local_host(args), True)
         licenser_server.start()
 
         # Compose OFSolver execution command
@@ -90,7 +91,7 @@ if __name__ == "__main__":
     _, _ = execute_block("lsof -ti tcp:5053 | xargs -r kill -9")
 
     # Start the license server
-    licenser_server = LicenseServer(args)
+    licenser_server = LicenseServer(adjust_args_for_local_host(args))
     licenser_server.start()
 
     # Run OFSolve

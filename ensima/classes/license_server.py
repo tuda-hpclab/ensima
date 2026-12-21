@@ -16,6 +16,7 @@ from argparse import Namespace
 
 from ensima.classes.execute import execute_background, execute_block
 from ensima.classes.logger import Logger
+from ensima.helpers.adjust_args_cluster import adjust_args_for_local_host
 from ensima.helpers.parse_args import parse_arguments
 
 
@@ -35,6 +36,12 @@ class LicenseServer:
 
     def start(self):
         if not self.service:
+            if not self.rlm:
+                raise ValueError(
+                    "No license server executable given. Pass --license_rlm "
+                    "(or set ENSIMA_LICENSE_RLM), or --license_server_service "
+                    "if the license server already runs as a service."
+                )
             self.logger.info("Starting License server")
             command = (
                 f"export GNS_LICENSE_SERVER={self.server}"
@@ -64,7 +71,7 @@ class LicenseServer:
 
 if __name__ == "__main__":
     args = parse_arguments(["-l", "DEBUG"])
-    licenser_server = LicenseServer(args)
+    licenser_server = LicenseServer(adjust_args_for_local_host(args))
     licenser_server.start()
     time.sleep(10)
     licenser_server.logger.debug("Content of log file:")

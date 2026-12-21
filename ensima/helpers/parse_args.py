@@ -436,8 +436,12 @@ def parse_arguments(arg_list: object = None) -> Namespace:
     )
     parser.add_argument(
         "--license_rlm",
-        default="/d/gitlab/ensima-code/test_data/gns/gns_rlm_v15.2_R1_install_linux64/rlm ",
-        help="Absolute path of license server executable.",
+        default=os.environ.get("ENSIMA_LICENSE_RLM"),
+        help=(
+            "Absolute path of license server executable (OpenForm only). "
+            "Defaults to the ENSIMA_LICENSE_RLM environment variable. "
+            "Not needed with --license_server_service."
+        ),
     )
 
     parser.add_argument(

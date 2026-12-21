@@ -17,6 +17,9 @@ from argparse import Namespace
 from ensima.classes.logger import Logger
 
 local_hostname = "electric"
+local_license_rlm = (
+    "/d/gitlab/ensima-code/test_data/gns/gns_rlm_v15.2_R1_install_linux64/rlm "
+)
 
 
 def adjust_parts_for_cluster(
@@ -202,6 +205,8 @@ def adjust_args_and_parts_for_cluster(args, parts):
             args, parts = adjust_args_and_parts_for_gpu_server(args, parts)
         else:
             args, parts = adjust_args_and_parts_for_aachen_cluster(args, parts)
+    else:
+        args = adjust_args_for_local_host(args)
     return args, parts
 
 
@@ -225,4 +230,13 @@ def adjust_args_for_cluster(args):
             args = adjust_args_for_gpu_server(args)
         else:
             args = adjust_args_for_aachen_cluster(args)
+    else:
+        args = adjust_args_for_local_host(args)
+    return args
+
+
+def adjust_args_for_local_host(args: Namespace) -> Namespace:
+    """Use the local license server executable unless one was given."""
+    if not getattr(args, "license_rlm", None):
+        args.license_rlm = local_license_rlm
     return args
