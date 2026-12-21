@@ -15,9 +15,11 @@ https://github.com/tuda-parallel/ENSIMA/blob/main/LICENSE
 import numbers
 import socket
 
+import numpy as np
+
 from ensima.classes.bayesian_optimization import BayesianOptimization
-from ensima.classes.license_server import LicenseServer
 from ensima.classes.logger import Logger
+from ensima.classes.simulation import Simulation
 from ensima.helpers.objective_function import dummy_init
 from ensima.helpers.parse_args import parse_arguments
 from ensima.helpers.plot import plot
@@ -32,10 +34,28 @@ def main(
     simulation_class=None,
     file_modifier_class=None,
 ) -> None:
-    """main function for optimization. sets up initial data and executes bayesian optimization"""
+    """
+    Main function for optimization. Sets up initial data and executes Bayesian optimization.
+
+    Args:
+        args: parsed arguments (see ``parse_arguments``). Parsed from the command line if None.
+        type_filter: if the results CSV holds several parts, use only the rows of the
+            current one. Applied automatically only when the CSV has a ``type`` column
+            (filtered by ``--jobname``) or ``type_number`` is given.
+        parts: list of (jobname, geometry file) tuples. If given, a mixture of experts is used.
+        type_number: part type number to filter by when the CSV is unlabeled.
+        simulation_class: ``BaseSimulation`` subclass to run. Defaults to the built-in
+            OpenForm ``Simulation``. Passing one always triggers a real run.
+        file_modifier_class: ``BaseFileModifier`` subclass. Defaults to the OpenForm
+            ``FileModifier`` for the built-in simulation, and to none for a custom one.
+    """
     # Set default arguments when no args are passed
     if args is None:
         args = parse_arguments()
+
+    # A custom simulation always means a real run; give it a job name for labels and files
+    if simulation_class is not None and not args.jobname:
+        args.jobname = "custom"
 
     # Dummy or real run
     if not args.jobname:
@@ -83,26 +103,15 @@ def main(
 
         # take only one type or part and drop other (no moe)
         else:
-            if type_filter:
-                if len(types) > 0:
-                    if isinstance(types[-1], numbers.Number):
-                        # uses complexity to find the part number, does not require labeled csv data
-                        if type_number is not None:
-                            part = type_number
-                            logger.info("Filtering by part complexity (type number)")
-                        else:
-                            raise ValueError(
-                                "Part needs to be specified when using type_filter win unlabeled data"
-                            )
-                    else:
-                        # filter by part, requires labeled csv data
-                        part = args.jobname
-                        logger.info("Filtering by part name")
+            part = _select_part(types, type_filter, type_number, args.jobname, logger)
+            if part is not None:
                 logger.warning(
                     f"Using only type {part} for optimization from {args.output}"
                 )
-                x = x[types == part]
-                y = y[types == part]
+                mask = types == part
+                x = x[mask]
+                y = y[mask]
+                types = types[mask]
                 logger.debug(f"x.shape: {x.shape}, y.shape: {y.shape}")
 
         # Train the model
@@ -119,18 +128,20 @@ def main(
         )
         # logger.debug(repr(bayes_opt))
         if args.iterations > 0:
-            # Start the license server:
-            licenser_server = LicenseServer(args, True)
-            licenser_server.start()
-            # Execute the optimization
-            logger.info(
-                f"Optimization with {args.iterations} with {args.parallel_samples} parallel samples"
-            )
-            bayes_opt.optimize(
-                args.iterations, args.parallel_samples, args.user_constraints
-            )
-            # Stop the license server:
-            licenser_server.stop()
+            # One-time setup/teardown of the simulation backend
+            # (e.g., the OpenForm license server)
+            sim_class = simulation_class or Simulation
+            sim_class.before_optimization(args)
+            try:
+                # Execute the optimization
+                logger.info(
+                    f"Optimization with {args.iterations} with {args.parallel_samples} parallel samples"
+                )
+                bayes_opt.optimize(
+                    args.iterations, args.parallel_samples, args.user_constraints
+                )
+            finally:
+                sim_class.after_optimization(args)
 
     # plot if needed
     if args.plot and args.input is None:
@@ -149,6 +160,36 @@ def main(
                 args.attention_coefficients,
                 save_path=args.result_folder,
             )
+
+
+def _select_part(types, type_filter, type_number, jobname, logger):
+    """
+    Decide which part (type) of the results CSV to keep.
+
+    Returns the value of ``types`` to keep, or ``None`` to keep all rows:
+
+    * labeled CSV (``type`` column with names): keep ``jobname``
+    * unlabeled CSV with ``Type: N`` headers: keep ``type_number`` if given;
+      if not given and several types are present, raise
+    * otherwise (no type information or a single type): keep all rows
+    """
+    if not type_filter or len(types) == 0:
+        return None
+    if not isinstance(types[-1], numbers.Number):
+        # filter by part, requires labeled csv data
+        logger.info("Filtering by part name")
+        return jobname
+    if type_number is not None:
+        # uses complexity to find the part number, does not require labeled csv data
+        logger.info("Filtering by part complexity (type number)")
+        return type_number
+    if len(np.unique(types)) > 1:
+        raise ValueError(
+            "The results CSV contains several part types. Pass type_number to main() "
+            "to choose one, or type_filter=False to use all of them."
+        )
+    logger.info("Results CSV has no type labels; using all rows")
+    return None
 
 
 if __name__ == "__main__":

@@ -24,6 +24,7 @@ class SearchSpace:
         x_fields: list[str],
         constrains: dict[str, tuple[float, float] | list[float]] = None,
         log_level: str = "WARNING",
+        default_constraints: dict[str, tuple[float, float] | list[float]] = None,
     ):
         """
         Initializes the SearchSpace with variable names and their constraints.
@@ -34,9 +35,13 @@ class SearchSpace:
                 - A tuple (lower, upper) for continuous variables.
                 - A list of discrete allowed values.
             log_level (str, optional): Logging level (e.g., "INFO", "DEBUG"). Defaults to "WARNING".
+            default_constraints (dict, optional): Constraints used for variables that have
+                no entry in ``constrains`` (same format). Typically provided by the
+                simulation class (``Simulation.default_constraints``). Defaults to none.
         """
         self.logger = Logger(__name__, level=log_level).get()
         self.x_fields = x_fields
+        self.default_constraints = dict(default_constraints or {})
         self.constraints = self.set_constraints(constrains)
 
     def set_constraints(self, user_constraints=None):
@@ -53,34 +58,7 @@ class SearchSpace:
               - 'continuous' keys (np.ndarray shape (n_features,2)) and
               - 'discrete' (dict of variable to list of allowed discrete values).
         """
-        default_constraints = {
-            "Rp": [
-                124,
-                125,
-                140,
-                150,
-                152,
-                153,
-                158,
-                165,
-                170,
-                180,
-                185,
-                200,
-                210,
-                220,
-                235,
-                260,
-                263,
-                300,
-                325,
-                336,
-                350,
-                365,
-                420.0,
-            ],
-            "Fr": (0.01, 10.0),
-        }
+        default_constraints = self.default_constraints
 
         fallback = [-np.inf, np.inf]
         discrete_constraints = {}
@@ -122,6 +100,37 @@ class SearchSpace:
             "discrete": discrete_constraints,
         }
 
+    def unbounded_fields(self) -> list[str]:
+        """Continuous variables whose lower or upper bound is infinite."""
+        bounds = self.constraints["continuous"]
+        return [
+            var
+            for i, var in enumerate(self.x_fields)
+            if var not in self.constraints["discrete"]
+            and not np.all(np.isfinite(bounds[i]))
+        ]
+
+    def check_bounds(self, x: np.ndarray) -> None:
+        """
+        Make sure a finite sample space can be built from ``x`` and the constraints.
+
+        With at least two observed points, missing bounds are derived from the
+        observed min/max (expanded by ``expansion_factor``). With fewer points,
+        every continuous variable needs finite bounds.
+
+        Raises:
+            ValueError: naming the variables that need ``--user_constraints``.
+        """
+        n_points = 0 if x is None or x.size == 0 else x.shape[0]
+        missing = self.unbounded_fields()
+        if n_points < 2 and missing:
+            example = ", ".join(f'"{var}": [low, high]' for var in missing)
+            raise ValueError(
+                f"Only {n_points} sample(s) available, so the search space cannot be "
+                f"derived from the data. Provide finite bounds for {missing} via "
+                f"--user_constraints, e.g. --user_constraints '{{{example}}}'"
+            )
+
     def create_sample_space(
         self,
         x: np.ndarray,
@@ -158,6 +167,7 @@ class SearchSpace:
         self.logger.info(
             f"Creating sample space using method: {method} and {point_creation}"
         )
+        self.check_bounds(x)
         discrete_vars = self.constraints["discrete"]
         continuous_bounds = self.constraints["continuous"]
         n_min = 3  # mimum number of steps in combination mode

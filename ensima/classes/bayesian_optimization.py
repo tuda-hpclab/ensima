@@ -43,13 +43,11 @@ from ensima.helpers.energy import (
     energy_estimation_start,
     estimate_energy,
 )
-from ensima.helpers.misc import delete_matching, safe_remove
 from ensima.helpers.optimum import find_min_or_max
 from ensima.helpers.pareto import pareto_frontier, plot_pareto
 from ensima.helpers.read_data import (
     read_data,
     read_data_type,
-    read_last_progress,
 )
 from ensima.helpers.read_geometry import read_coordinates_from_file
 from ensima.helpers.serilaize import to_json_serializable
@@ -104,8 +102,14 @@ class BayesianOptimization:
         self.args = args
         self.file_modifier = None
         self.constrains = None
-        self._simulation_class = simulation_class or Simulation
-        self._file_modifier_class = file_modifier_class or FileModifier
+        if simulation_class is None:
+            # built-in OpenForm workflow
+            self._simulation_class = Simulation
+            self._file_modifier_class = file_modifier_class or FileModifier
+        else:
+            # custom simulation: a file modifier is optional
+            self._simulation_class = simulation_class
+            self._file_modifier_class = file_modifier_class
         self.logger_obj = Logger(__name__, level=self.args.log_level)
         self.logger = self.logger_obj.logger
         self.next_samples = None
@@ -208,11 +212,12 @@ class BayesianOptimization:
         # Standard Model
         if parts is None:
             if len(self.x) < 2:
-                self.logger.error(
-                    f"Not enough point for optimization ({len(self.x)} points provided. "
-                    f"Run MOE to obtain initial data (see example/example_moe_optimization.py)"
+                self.logger.warning(
+                    f"Only {len(self.x)} point(s) available: the first samples are "
+                    f"drawn at random from the search space (cold start). For "
+                    f"OpenForm parts, a mixture of experts can provide initial data "
+                    f"(see examples/example_moe_optimization.py)"
                 )
-                self.logger.info("Setting up randome sampling")
             self.model = Model(
                 self.x,
                 self.y,
@@ -278,8 +283,6 @@ class BayesianOptimization:
             self.model.set_geometry_path(args.geometry_path)
             self.model.set_gating_mode(True)  # True is soft, False is hard gating
 
-        # remove signal file if it exists
-        safe_remove(f"{self.args.path}/{self.args.jobname}*.sig")
         if self.args.energy_estimation:
             self.training_energy = energy_estimation_end()
         self.logger.info(f"Training energy: {self.training_energy:.2f} J")
@@ -377,8 +380,18 @@ class BayesianOptimization:
 
         # set the constraints:
         search_space = SearchSpace(
-            self.args.x_fields, user_constraints, self.args.log_level
+            self.args.x_fields,
+            user_constraints,
+            self.args.log_level,
+            default_constraints=self._default_constraints(),
         )
+        if self.args.input is None:
+            # fail early if the search space cannot be built
+            search_space.check_bounds(self.x)
+
+        # best point so far (updated after every simulation)
+        new_x_best = np.full(self.x.shape[1], np.nan)
+        new_y_best = np.full(self.y.shape[1], np.nan)
 
         # optimization loop
         #################################
@@ -471,6 +484,14 @@ class BayesianOptimization:
                     self.logger_obj.set_prefix(f"Iteration {prefix}/{n_iters}")
                     self.logger.info("Simulation complete")
                     tasks += 1
+
+                    # a failed simulation returns NaN: do not train on it
+                    if np.any(np.isnan(np.asarray(new_y, dtype=float))):
+                        self.logger.warning(
+                            f"Simulation at {np.round(next_sample.flatten(), 3)} returned "
+                            f"NaN ({np.ravel(new_y)}). Skipping this sample."
+                        )
+                        continue
 
                     # scale if needed
                     if not np.all(self.args.attention_coefficients == 1):
@@ -968,16 +989,9 @@ class BayesianOptimization:
 
         self.logger_obj.set_prefix("")
         if self.objective_function is None:
-            if lock is not None:
-                lock.acquire()  # released later during simulation
-                self.logger.debug("Acquired lock")
-
-            self.file_modifier = self._file_modifier_class(
-                os.path.join(str(self.args.path), str(self.args.jobname) + ".dat"),
-                log_level=self.args.log_level,
-                prefix=f"Iteration {prefix}/{n_iters}",
+            self.file_modifier = self._create_file_modifier(
+                lock, f"Iteration {prefix}/{n_iters}"
             )
-            self.logger.debug("File modifier updated\n")
 
         progress = 100
         # Trigger the simulation or objective function evaluation (dummy version)
@@ -998,18 +1012,58 @@ class BayesianOptimization:
                 self.type_filter,
             )
             end = time.time()
-            sim_name = f"{self.args.path}/{self.args.jobname}_{suffix}"
-            try:
-                step, progress = read_last_progress(f"{sim_name}.log")
-                self.logger.debug(
-                    f"Simulation ended at step {step} with progress {progress}%"
-                )
-            except Exception as e:
-                print(e)
-            if clean:
-                delete_matching(f"{sim_name}.*", self.logger)
+            # optional hooks (see BaseSimulation)
+            if hasattr(sim, "progress"):
+                try:
+                    progress = sim.progress()
+                except Exception as e:
+                    self.logger.warning(f"Could not read simulation progress: {e}")
+            if clean and hasattr(sim, "cleanup"):
+                sim.cleanup()
 
         return next_sample, new_y, start, end, progress
+
+    def _default_constraints(self) -> dict:
+        """Search-space defaults provided by the simulation class."""
+        return getattr(self._simulation_class, "default_constraints", None) or {}
+
+    def _create_file_modifier(self, lock, prefix: str):
+        """
+        Construct the file modifier for one simulation (``None`` if there is none).
+
+        The lock (if any) is acquired before construction. If the simulation
+        class sets ``manages_lock = True`` it stays acquired and the simulation
+        must release it; otherwise it is released here.
+        """
+        manages_lock = getattr(self._simulation_class, "manages_lock", False)
+        if lock is not None:
+            lock.acquire()
+            self.logger.debug("Acquired lock")
+        try:
+            file_modifier = None
+            if self._file_modifier_class is not None:
+                input_path = getattr(self._file_modifier_class, "input_path", None)
+                input_file = (
+                    input_path(self.args)
+                    if input_path is not None
+                    else os.path.join(
+                        str(self.args.path), str(self.args.jobname) + ".dat"
+                    )
+                )
+                file_modifier = self._file_modifier_class(
+                    input_file,
+                    log_level=self.args.log_level,
+                    prefix=prefix,
+                )
+                self.logger.debug("File modifier updated\n")
+        except BaseException:
+            if lock is not None:
+                lock.release()
+            raise
+        if lock is not None and not manages_lock:
+            lock.release()
+            self.logger.debug("Released lock")
+        return file_modifier
 
     def _select_best_points(
         self,
@@ -1322,7 +1376,9 @@ class BayesianOptimization:
                 "No optimization was performed, creating x space for plotting"
             )
             search_space = SearchSpace(
-                self.args.x_fields, log_level=self.args.log_level
+                self.args.x_fields,
+                log_level=self.args.log_level,
+                default_constraints=self._default_constraints(),
             )
             self.x_sample_space = search_space.create_sample_space(
                 x=self.x,
