@@ -228,19 +228,12 @@ def parse(
     # Find the line containing the description of the columns
     start_index = None
     end_index = None
-    column_names = []
     type_index = None
     logger.debug(f"Extracting description line from from {input_file}")
+    column_names = read_column_names(lines)
     for i, line in enumerate(lines):
-        if "$Description:" in line:
-            description_line = line.strip()
-            # Extract column names from the description line, split by commas
-            column_names = [
-                val for val in description_line.split(":")[1].strip().split(",") if val
-            ]
         if line.startswith("$ Row Format"):
-            raw_fields = lines[i + 1][1:].split(",")
-            column_names = [f.strip() for f in raw_fields if f.strip()]
+            continue
         elif "START" in line:
             start_index = i + 1  # The data starts right after START
         elif "END" in line:
@@ -297,6 +290,71 @@ def parse(
     return x_columns, y_columns, ignored_fields, data_array, type
 
 
+def read_column_names(lines: list[str]) -> list[str]:
+    """
+    Extract the column names from the header of a results CSV.
+
+    Supports a ``$Description: a, b, c`` line and a ``$ Row Format:`` line
+    followed by a ``$ a , b , c`` line. The last such header wins.
+    """
+    column_names = []
+    for i, line in enumerate(lines):
+        if "$Description:" in line:
+            description_line = line.strip()
+            column_names = [
+                val for val in description_line.split(":")[1].strip().split(",") if val
+            ]
+        if line.startswith("$ Row Format") and i + 1 < len(lines):
+            raw_fields = lines[i + 1][1:].split(",")
+            column_names = [f.strip() for f in raw_fields if f.strip()]
+    return column_names
+
+
+def append_row(csv_path: str, values: dict, lock=None) -> None:
+    """
+    Insert one data row before the ``END`` marker of a results CSV.
+
+    Values are placed by column name; columns without a value are written as
+    ``nan``. Keys that are not columns of the CSV are ignored. The
+    read-modify-write happens while holding ``lock`` (if given), so parallel
+    simulations can append safely.
+
+    Args:
+        csv_path: path to the results CSV (``--output``).
+        values:   mapping of column name → value.
+        lock:     optional multiprocessing lock.
+
+    Raises:
+        ValueError: if the file has no column header or no ``END`` marker.
+    """
+    if lock is not None:
+        lock.acquire()
+    try:
+        with open(csv_path) as f:
+            lines = f.readlines()
+
+        column_names = read_column_names(lines)
+        if not column_names:
+            raise ValueError(f"No '$ Row Format:' header found in {csv_path}")
+
+        end_idx = None
+        for i in range(len(lines) - 1, -1, -1):
+            if lines[i].strip() == "END":
+                end_idx = i
+                break
+        if end_idx is None:
+            raise ValueError(f"No END marker found in {csv_path}")
+
+        row = [str(values.get(name, np.nan)) for name in column_names]
+        lines.insert(end_idx, " , ".join(row) + "\n")
+
+        with open(csv_path, "w") as f:
+            f.writelines(lines)
+    finally:
+        if lock is not None:
+            lock.release()
+
+
 def process_lines(
     lines,
     start_index,
@@ -350,7 +408,8 @@ def process_lines(
             data.append(converted_values)
             type_list.append(part_type)
 
-    data_array = np.array(data, dtype=float)
+    # keep the 2D shape even without data rows (cold start)
+    data_array = np.array(data, dtype=float).reshape(-1, n_cols)
     return data_array, type_list
 
 
