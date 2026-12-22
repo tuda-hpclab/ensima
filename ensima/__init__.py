@@ -12,7 +12,7 @@ https://github.com/tuda-parallel/ENSIMA/blob/main/LICENSE
 """
 
 __title__ = "ENSIMA_OPTIMIZE"
-__version__ = "0.0.1"
+__version__ = "0.1.0"
 __license__ = "BSD 3"
 __description__ = "ENSIMA optimization loop for improved parameter selection"
 __copyright__ = (

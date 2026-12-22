@@ -1,0 +1,27 @@
+# Changelog
+
+All notable changes to `ensima` are listed here. Versions follow [semantic versioning](https://semver.org/).
+
+## [0.1.0] - 2026-12-22
+
+First tagged release.
+
+### Added
+- Custom simulations: any simulator can be optimized by subclassing `BaseSimulation` (and optionally `BaseFileModifier`) and passing the classes to `main()`. See [doc/custom_simulation.md](doc/custom_simulation.md).
+- Optional simulation hooks: `before_optimization`/`after_optimization` (called once per optimization), `progress()`, `cleanup()`, `manages_lock` and `default_constraints`.
+- Helpers `write_parameters()` and `append_result()` that access shared files under the multiprocessing lock; `append_row()` writes CSV rows by column name.
+- `BaseFileModifier.input_path()` to choose the input file and an optional `get_design_parameters()`; implemented by the OpenForm `FileModifier`.
+- Runnable example in `examples/custom_simulation/` and tests in `test/test_custom_simulation.py`.
+- Release guide in [doc/release.md](doc/release.md).
+
+### Changed
+- The OpenForm license server, progress reading, file cleanup and `Rp`/`Fr` default constraints moved into the OpenForm `Simulation` class. The license server still starts once before and stops once after the optimization.
+- `--license_rlm` defaults to the `ENSIMA_LICENSE_RLM` environment variable instead of a fixed path; `adjust_args_for_cluster()` sets the local path on the host `electric`.
+- `main()` filters the results CSV by part only if it has a `type` column or `type_number` is given; otherwise all rows are used.
+- Passing `simulation_class` to `main()` always runs the simulation; `--jobname` defaults to `custom`.
+
+### Fixed
+- Parallel runs with a custom simulation no longer deadlock on the lock.
+- Simulations returning NaN are skipped instead of being added to the training data.
+- An empty results CSV (cold start) no longer crashes; missing search-space bounds are reported with a clear error.
+- The optimizer no longer deletes `<jobname>_<n>.*` files for custom simulations.
