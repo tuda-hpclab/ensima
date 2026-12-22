@@ -88,7 +88,7 @@ Replace every path and the license server address with the values that apply to 
 
 Alternatively, `ensima/helpers/adjust_args_cluster.py` provides a helper that rewrites paths and license settings based on the machine's hostname, as shown in [`examples/example_moe_optimization.py`](./examples/example_moe_optimization.py). Both approaches are equivalent — the hostname-based helper only makes sense if you want a single script to run unchanged across multiple known machines.
 
-To optimize a simulation other than OpenForm, see [doc/custom_simulation.md](./doc/custom_simulation.md) and the runnable example in [`examples/custom_simulation/`](./examples/custom_simulation/).
+To optimize a simulation other than OpenForm, see [doc/custom_simulation.md](./doc/custom_simulation.md) and the runnable examples in [`examples/custom_simulation/`](./examples/custom_simulation/) (a toy solver) and [`examples/calculix_simulation/`](./examples/calculix_simulation/) (the open-source CalculiX finite element solver).
 
 <p align="right"><a href="#ensima">⬆</a></p>
 

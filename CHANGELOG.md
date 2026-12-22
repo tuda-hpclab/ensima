@@ -12,6 +12,7 @@ First tagged release.
 - Helpers `write_parameters()` and `append_result()` that access shared files under the multiprocessing lock; `append_row()` writes CSV rows by column name.
 - `BaseFileModifier.input_path()` to choose the input file and an optional `get_design_parameters()`; implemented by the OpenForm `FileModifier`.
 - Runnable example in `examples/custom_simulation/` and tests in `test/test_custom_simulation.py`.
+- Example with a real solver in `examples/calculix_simulation/`: the open-source CalculiX finite element solver on a bending and springback model, with tests in `test/test_calculix_simulation.py`.
 - Release guide in [doc/release.md](doc/release.md).
 
 ### Changed

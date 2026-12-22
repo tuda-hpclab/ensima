@@ -66,6 +66,7 @@ Key test files:
 | `test_progress.py` | Simulation progress watcher |
 | `test_csv_parser.py` | CSV parsing utilities |
 | `test_custom_simulation.py` | Custom simulation interface (serial, parallel, cold start, failures) |
+| `test_calculix_simulation.py` | CalculiX example; the serial and parallel runs need `ccx` (or `ENSIMA_CCX`) and are skipped without it |
 | `test_license.py` | License server management |
 
 ---

@@ -204,7 +204,7 @@ examples/
 ├── example_train_subset.py                Train on a filtered subset of the data
 ├── example_detailed_training.py           Step-by-step GP training walkthrough
 ├── example_plot.py                        Plot optimization results
-└── custom_simulation/                     ENSIMA with a custom (non-OpenForm) simulation
+├── custom_simulation/                     ENSIMA with a custom (non-OpenForm) simulation
     ├── run.py                             Run script (copies templates into a working dir)
     ├── simulation.py                      BaseSimulation subclass calling the toy solver
     ├── file_modifier.py                   BaseFileModifier subclass for the toy input file
@@ -212,6 +212,14 @@ examples/
     ├── toy_solver.py                      Stand-in for an external simulator
     ├── toy.cfg                            Input file template
     └── results.csv                        Results CSV template
+└── calculix_simulation/                   ENSIMA with the CalculiX finite element solver
+    ├── run.py                             Run script (copies templates into a working dir)
+    ├── ccx_simulation.py                  BaseSimulation subclass running ccx, .dat reader
+    ├── ccx_file_modifier.py               BaseFileModifier subclass for the .inp file
+    ├── ccx_args.py                        Extra command-line arguments (--ccx, ...)
+    ├── make_mesh.py                       Generates strip.inp
+    ├── strip.inp                          CalculiX input template (bending and springback)
+    └── results.csv                        Results CSV with four CalculiX results
 
 
 ================================================================================
@@ -230,6 +238,7 @@ test/
 │   ├── ASaeule-Results_01.csv
 │   ├── BSaeule_DX56D-Results_01.csv
 │   └── Results-CylindricalCup_23-05-02.csv
+├── test_calculix_simulation.py  CalculiX example (solver tests skipped without ccx)
 ├── test_csv_parser.py           Tests for CSV parsing utilities
 ├── test_custom_simulation.py    Custom simulation interface (serial, parallel, cold start)
 ├── test_license.py              Tests for license server management
