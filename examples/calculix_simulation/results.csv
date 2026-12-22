@@ -1,0 +1,20 @@
+$---------------------------------------------------------------
+$ Results of the CalculiX bending and springback model (strip.inp)
+$
+$ Input parameters:
+$ yield_stress : initial yield stress of the strip material in MPa
+$ punch_force  : force pressing the free end down in N
+$
+$ Output targets:
+$ shape_error  : |permanent deflection - 3 mm| after springback, in mm
+$ max_peeq     : largest equivalent plastic strain
+$
+$ Row Format:
+$ yield_stress , punch_force , shape_error , max_peeq ,
+$---------------------------------------------------------------
+START
+250 , 6.0 , 2.758253 , 7.935745e-04
+300 , 7.0 , 2.796212 , 6.932950e-04
+220 , 5.0 , 2.888171 , 4.191535e-04
+330 , 7.5 , 2.836040 , 6.206079e-04
+END
