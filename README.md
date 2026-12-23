@@ -1,8 +1,8 @@
-![](https://img.shields.io/github/last-commit/tuda-parallel/ENSIMA)
-![contributors](https://img.shields.io/github/contributors/tuda-parallel/ENSIMA)
-![issues](https://img.shields.io/github/issues/tuda-parallel/ENSIMA)
-![](https://img.shields.io/github/languages/code-size/tuda-parallel/ENSIMA)
-![](https://img.shields.io/github/languages/top/tuda-parallel/ENSIMA)
+![](https://img.shields.io/github/last-commit/tuda-hpclab/ensima)
+![contributors](https://img.shields.io/github/contributors/tuda-hpclab/ensima)
+![issues](https://img.shields.io/github/issues/tuda-hpclab/ensima)
+![](https://img.shields.io/github/languages/code-size/tuda-hpclab/ensima)
+![](https://img.shields.io/github/languages/top/tuda-hpclab/ensima)
 ![license][license.badge]
 
 <br />
@@ -10,9 +10,9 @@
   <h1 align="center">ENSIMA</h1>
   <p align="center">
     <h3 align="center">AI-driven parameter optimization for metal stamping simulations</h3>
-    <a href="https://github.com/tuda-parallel/ENSIMA/issues">Report Bug</a>
+    <a href="https://github.com/tuda-hpclab/ensima/issues">Report Bug</a>
     ·
-    <a href="https://github.com/tuda-parallel/ENSIMA/issues">Request Feature</a>
+    <a href="https://github.com/tuda-hpclab/ensima/issues">Request Feature</a>
   </p>
 </div>
 
@@ -222,7 +222,7 @@ Experiment data and results used for the paper are available under [artifacts/pa
 
 ## Contributing
 
-Contributions are welcome. Please open an issue or submit a pull request on [GitHub](https://github.com/tuda-parallel/ENSIMA/issues).
+Contributions are welcome. Please open an issue or submit a pull request on [GitHub](https://github.com/tuda-hpclab/ensima/issues).
 
 <p align="right"><a href="#ensima">⬆</a></p>
 

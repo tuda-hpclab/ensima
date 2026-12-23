@@ -5,7 +5,7 @@
 1. Clone the repository and install in editable mode:
 
    ```sh
-   git clone https://github.com/tuda-parallel/ENSIMA.git
+   git clone https://github.com/tuda-hpclab/ensima.git
    cd ENSIMA
    make install
    source .venv/bin/activate
@@ -25,7 +25,7 @@
    cd test && make
    ```
 
-5. Open a pull request on [GitHub](https://github.com/tuda-parallel/ENSIMA/pulls).
+5. Open a pull request on [GitHub](https://github.com/tuda-hpclab/ensima/pulls).
 
 ---
 

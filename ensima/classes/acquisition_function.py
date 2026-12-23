@@ -11,7 +11,7 @@ Date: May 2026
 
 Licensed under the BSD 3-Clause License.
 For more information, see the LICENSE file in the project root:
-https://github.com/tuda-parallel/ENSIMA/blob/main/LICENSE
+https://github.com/tuda-hpclab/ensima/blob/main/LICENSE
 """
 
 import pickle
