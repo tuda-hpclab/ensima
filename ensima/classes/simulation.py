@@ -32,7 +32,7 @@ from ensima.classes.file_modifier import FileModifier
 from ensima.classes.license_server import LicenseServer
 from ensima.classes.logger import Logger
 from ensima.classes.progress_watcher import ProgressWatcher
-from ensima.helpers.misc import delete_matching, safe_remove
+from ensima.helpers.misc import delete_matching, quote_path, safe_remove
 from ensima.helpers.parse_results import csv_parser_path
 from ensima.helpers.read_data import read_data, read_last_progress
 from ensima.helpers.units import convert_seconds_to_hms
@@ -188,7 +188,7 @@ class Simulation(BaseSimulation):
             f"export GNS_LICENSE_SERVER={self.args.license_server}"
             f" GNS_LICENSE_SERVER_PORT_IPv6={self.args.license_port}"
             f" GNS_LICENSE_SERVER_TYPE={self.args.license_type} && "
-            f"cd {self.args.path} && {self.args.ofsolver} -j {self.args.jobname} -c {self.args.cores} -o {self.result}"
+            f"cd {quote_path(self.args.path)} && {self.args.ofsolver} -j {self.args.jobname} -c {self.args.cores} -o {self.result}"
         )
         self.logger.debug(f"Executing command: {command}")
 
@@ -276,7 +276,8 @@ class Simulation(BaseSimulation):
             f" GNS_LICENSE_SERVER_PORT_IPv6={self.args.license_port}"
             f" GNS_LICENSE_SERVER_TYPE={self.args.license_type}"
             f" LD_LIBRARY_PATH=$LD_LIBRARY_PATH:{lib_path}:{lib_path}/egl && "
-            f"cd {self.args.path}  && {self.args.openform} -s {self.args.session}"
+            f"cd {quote_path(self.args.path)} && {self.args.openform}"
+            f" -s {quote_path(self.args.session)}"
         )
         out, err = execute_block(
             command,
@@ -353,7 +354,10 @@ class Simulation(BaseSimulation):
             self.logger.error(f"Error: File '{small_csv}' is missing or empty.")
             sys.exit(1)
 
-        command = f"cd {erg_path}  && {parser_path} {small_csv} {self.args.output}"
+        command = (
+            f"cd {quote_path(erg_path)} && {quote_path(parser_path)}"
+            f" {quote_path(small_csv)} {quote_path(self.args.output)}"
+        )
         # Indicate the type if needed in the labeled CSV file
         if self.type_filter:
             command += " --append-name"

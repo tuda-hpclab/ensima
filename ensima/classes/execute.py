@@ -23,7 +23,7 @@ from rich.status import Status
 
 from ensima.classes.logger import Logger
 from ensima.classes.print import MyConsole
-from ensima.helpers.misc import safe_remove
+from ensima.helpers.misc import quote_path, safe_remove
 from ensima.helpers.read_data import read_last_progress
 from ensima.helpers.units import convert_seconds_to_hms
 
@@ -119,7 +119,7 @@ def execute_block_and_log(
         status.update(f">> Executing {call} in {path}")
     else:
         logger.debug(f"Executing {call} in {path}")
-    call = f"cd {path} && {call}"
+    call = f"cd {quote_path(path)} && {call}"
     log_message = f">> Executing command: {call}\n"
     start = time.time()
     end = start

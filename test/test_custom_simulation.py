@@ -419,3 +419,20 @@ def test_local_host_license_path(monkeypatch):
     assert args.license_rlm == adjust_args_cluster.local_license_rlm
     args = adjust_args_cluster.adjust_args_for_local_host(Namespace(license_rlm="/x"))
     assert args.license_rlm == "/x"
+
+
+def test_shell_commands_keep_paths_with_spaces(tmp_path):
+    from ensima.classes.execute import execute_block_and_log
+    from ensima.helpers.misc import quote_path
+
+    assert quote_path("/a b/c") == "'/a b/c'"
+    assert quote_path("~/a b") == "~/'a b'"  # the shell still expands ~
+    assert quote_path("/plain") == "/plain"
+
+    if sys.platform == "win32":
+        pytest.skip("needs /bin/bash")
+    spaced = tmp_path / "dir with space"
+    spaced.mkdir()
+    log = tmp_path / "log.txt"
+    execute_block_and_log("pwd", str(log), path=str(spaced))
+    assert str(spaced) in log.read_text()

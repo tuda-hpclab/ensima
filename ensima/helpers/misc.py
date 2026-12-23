@@ -13,8 +13,20 @@ https://github.com/tuda-parallel/ENSIMA/blob/main/LICENSE
 
 import glob
 import os
+import shlex
 
 from ensima.classes.logger import Logger
+
+
+def quote_path(path) -> str:
+    """
+    Quote a path for use in a shell command, so spaces and special characters
+    are kept. A leading ``~/`` stays unquoted so the shell still expands it.
+    """
+    path = str(path)
+    if path.startswith("~/"):
+        return "~/" + shlex.quote(path[2:])
+    return shlex.quote(path)
 
 
 def safe_remove(signal_file_path: str):

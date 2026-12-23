@@ -16,6 +16,7 @@ import subprocess
 
 from ensima.classes.execute import execute_block
 from ensima.classes.logger import Logger
+from ensima.helpers.misc import quote_path
 
 
 def csv_parser_path(log_level: str = "WARNING") -> str:
@@ -48,7 +49,7 @@ def csv_parser_path(log_level: str = "WARNING") -> str:
         )
         try:
             out, _ = execute_block(
-                f"cd {os.path.dirname(parser_path)} && make",
+                f"cd {quote_path(os.path.dirname(parser_path))} && make",
                 raise_exception=True,
                 options={"check": True},
                 log_level=log_level,

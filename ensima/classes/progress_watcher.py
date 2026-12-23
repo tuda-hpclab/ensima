@@ -21,6 +21,7 @@ from ensima.classes.execute import execute_block
 from ensima.classes.license_server import LicenseServer
 from ensima.classes.logger import Logger
 from ensima.helpers.adjust_args_cluster import adjust_args_for_local_host
+from ensima.helpers.misc import quote_path
 from ensima.helpers.parse_args import parse_arguments
 from ensima.helpers.read_data import read_last_progress
 
@@ -234,7 +235,7 @@ if __name__ == "__main__":
         f"export GNS_LICENSE_SERVER={args.license_server}"
         f" GNS_LICENSE_SERVER_PORT_IPv6={args.license_port}"
         f" GNS_LICENSE_SERVER_TYPE={args.license_type} && "
-        f"cd {args.path} && {args.ofsolver} -j {args.jobname} -c 1"
+        f"cd {quote_path(args.path)} && {args.ofsolver} -j {args.jobname} -c 1"
     )
     logger.debug(f"Executing command: {command}")
     app_log = "./app.log"
