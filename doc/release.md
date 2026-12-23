@@ -90,7 +90,7 @@ Once pushed, do not move or delete the tag; publish a new version (e.g. `v0.1.1`
 ## 7. Create the GitHub release
 
 ```sh
-gh release create v0.1.0 --title "ENSIMA 0.1.0" --notes-file <(sed -n '/^## \[0.1.0\]/,/^## \[/p' CHANGELOG.md | sed '$d')
+gh release create v0.1.0 --title "ENSIMA 0.1.0" --notes-file <(awk '/^## \[0.1.0\]/{f=1;next} /^## \[/{f=0} f' CHANGELOG.md)
 ```
 
 or use **Releases → Draft a new release** on GitHub, select the tag `v0.1.0` and paste the changelog entry.
@@ -113,5 +113,5 @@ git tag -a v0.1.0 feature/generic-simulation -m "ENSIMA 0.1.0"
 git checkout main && git pull --ff-only origin main
 git merge --ff-only feature/generic-simulation
 git push origin main && git push origin v0.1.0
-gh release create v0.1.0 --title "ENSIMA 0.1.0" --notes-file <(sed -n '/^## \[0.1.0\]/,/^## \[/p' CHANGELOG.md | sed '$d')
+gh release create v0.1.0 --title "ENSIMA 0.1.0" --notes-file <(awk '/^## \[0.1.0\]/{f=1;next} /^## \[/{f=0} f' CHANGELOG.md)
 ```
