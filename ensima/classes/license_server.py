@@ -11,6 +11,9 @@ For more information, see the LICENSE file in the project root:
 https://github.com/tuda-parallel/ENSIMA/blob/main/LICENSE
 """
 
+import contextlib
+import os
+import signal
 import time
 from argparse import Namespace
 
@@ -50,8 +53,13 @@ class LicenseServer:
                 f" {self.rlm} "
             )
             self.logger.debug(f"License server settings: {command}")
+            # Own process group, so stop() also reaches the ISV server (gns-mbh)
+            # that rlm starts as a child process.
             self.process = execute_background(
-                command, log_file="./license.log", log_level=self.log_level
+                command,
+                log_file="./license.log",
+                log_level=self.log_level,
+                options={"start_new_session": True},
             )
             self.logger.debug("License server log saved in ./license.log")
             time.sleep(5)
@@ -60,10 +68,17 @@ class LicenseServer:
 
     def stop(self):
         if not self.service:
-            self.logger.debug("Killing license server process")
-            self.process.kill()
-            self.logger.debug("License server process killed. Waiting for exit")
+            if self.process is None:
+                self.logger.debug("License server was not started, nothing to stop")
+                return
+            self.logger.debug("Killing license server processes")
+            # SIGKILL the whole group: the gns-mbh ISV server ignores SIGTERM and
+            # would otherwise keep running and hold the license port.
+            with contextlib.suppress(ProcessLookupError):  # already gone
+                os.killpg(self.process.pid, signal.SIGKILL)
+            self.logger.debug("License server processes killed. Waiting for exit")
             self.process.wait()
+            self.process = None
             self.logger.debug("License server ended successfully")
         else:
             self.logger.debug("License server is executed as a service, skipping stop")

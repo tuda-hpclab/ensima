@@ -26,3 +26,5 @@ First tagged release.
 - Simulations returning NaN are skipped instead of being added to the training data.
 - An empty results CSV (cold start) no longer crashes; missing search-space bounds are reported with a clear error.
 - The optimizer no longer deletes `<jobname>_<n>.*` files for custom simulations.
+- Stopping the license server also stops its ISV server (`gns-mbh`), which used to keep running and hold the license port until the next start.
+- OpenForm commands work with paths that contain spaces.
