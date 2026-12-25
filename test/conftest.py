@@ -14,7 +14,6 @@ https://github.com/tuda-hpclab/ensima/blob/main/LICENSE
 import os
 import re
 import shutil
-import subprocess
 import time
 
 import pytest
@@ -46,14 +45,6 @@ def cleanup_test_outputs():
     yield
     _remove_test_outputs(REPO_ROOT, created_after=session_start)
     _remove_test_outputs(os.path.join(REPO_ROOT, "test"), created_after=session_start)
-
-
-@pytest.fixture
-def restore_artifacts():
-    """Restore artifacts/ to committed state and remove untracked files after tests."""
-    yield
-    subprocess.run(["git", "restore", "artifacts/"], cwd=REPO_ROOT, check=True)
-    subprocess.run(["git", "clean", "-fd", "artifacts/"], cwd=REPO_ROOT, check=True)
 
 
 @pytest.fixture

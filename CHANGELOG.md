@@ -2,6 +2,11 @@
 
 All notable changes to `ensima` are listed here. Versions follow [semantic versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- `test_read_dat` changed a file in `artifacts/` and then ran `git restore` and `git clean` on the whole folder, which discarded any local changes there. It now edits a temporary copy.
+
 ## [0.1.0] - 2026-12-23
 
 First tagged release.

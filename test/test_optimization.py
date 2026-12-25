@@ -13,6 +13,7 @@ https://github.com/tuda-hpclab/ensima/blob/main/LICENSE
 
 import logging
 import os
+import shutil
 import warnings
 
 import numpy as np
@@ -171,10 +172,15 @@ def test_execute_block_and_log(cleanup_log):
     execute_block_and_log("ls -lahrt", "./log.out", True, "./", None)
 
 
-def test_read_dat(restore_artifacts):
-    f = FileModifier(
-        "/d/github/ENSIMA/artifacts/paper/TCO-Benchmark/PartType_02_Beam/BSaeule_DX56D.dat"
+def test_read_dat(tmp_path):
+    # Edit a copy, so the test never changes (or reverts) files in artifacts/.
+    part_dir = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "artifacts/paper/TCO-Benchmark/PartType_02_Beam",
     )
+    for ext in (".dat", ".t51"):
+        shutil.copy(os.path.join(part_dir, "BSaeule_DX56D" + ext), tmp_path)
+    f = FileModifier(str(tmp_path / "BSaeule_DX56D.dat"))
     f.set_design_parameters({"Fr": 0.01})
     f.set_design_parameters({"p": 0.1})
     f.set_blank_thickness(0.1)
