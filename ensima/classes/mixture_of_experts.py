@@ -195,7 +195,7 @@ class MoEPointNetSystem:
 
         # Check if training data contains the new part. If this is the case, fall back
         for i, geo in enumerate(geo_points):
-            if len(geo) > 0 and self.name in geo[3]:
+            if len(geo) > 0 and geo[3] == self.name:
                 self.logger.info(f"Found {self.name} in training data")
                 # check if enough points exist to fall back to default mode and avoid moe
                 x = train_points[geo[3]][0]

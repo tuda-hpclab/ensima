@@ -13,6 +13,7 @@ All notable changes to `ensima` are listed here. Versions follow [semantic versi
 ### Fixed
 - `main()` could keep a part without rows in the results CSV when it directly followed another such part (the list was changed while looping over it).
 - A mixture of experts without `--geometry_path` now stops with a clear error.
+- The mixture of experts took a new part for a known one when its name was part of a known part's name (`plate` and `plate_a`), and then crashed with a `KeyError`. Part names are now compared exactly.
 - `test_read_dat` changed a file in `artifacts/` and then ran `git restore` and `git clean` on the whole folder, which discarded any local changes there. It now edits a temporary copy.
 
 ## [0.1.0] - 2026-12-23

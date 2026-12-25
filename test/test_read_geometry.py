@@ -30,6 +30,7 @@ sys.path.insert(0, EXAMPLE_DIR)
 from file_modifier import ToyFileModifier  # noqa: E402
 from simulation import ToySimulation  # noqa: E402
 
+from ensima.classes.mixture_of_experts import MoEPointNetSystem  # noqa: E402
 from ensima.helpers.parse_args import parse_arguments  # noqa: E402
 from ensima.helpers.read_data import read_data_type  # noqa: E402
 from ensima.helpers.read_geometry import read_geometry  # noqa: E402
@@ -138,6 +139,7 @@ GEOMETRIES = {
     "plate_a": _cloud(1.0, 1.0, seed=1),
     "plate_b": _cloud(4.0, 1.0, seed=2),
     "plate_new": _cloud(3.5, 1.0, seed=3),
+    "plate": _cloud(3.5, 1.0, seed=3),  # a new part whose name is in the known ones
 }
 READ = []  # names read through the hook
 
@@ -164,10 +166,10 @@ def _toy_outputs(p1, p2):
     return (p1 - 0.7) ** 2 + (p2 - 1.1) ** 2, abs(p1 * p2 - 0.8)
 
 
-def test_moe_reads_geometry_through_simulation_hook(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
+def _run_moe(tmp_path, new_part):
+    """Optimize ``new_part`` with a MoE over the known parts plate_a and plate_b."""
     READ.clear()
-    shutil.copyfile(os.path.join(EXAMPLE_DIR, "toy.cfg"), tmp_path / "plate_new.cfg")
+    shutil.copyfile(os.path.join(EXAMPLE_DIR, "toy.cfg"), tmp_path / f"{new_part}.cfg")
     rows = ""
     for part in ("plate_a", "plate_b"):
         for p1, p2 in [(0.2, 0.4), (1.5, 0.3), (0.8, 1.6), (1.2, 1.1), (0.4, 1.9)]:
@@ -178,7 +180,7 @@ def test_moe_reads_geometry_through_simulation_hook(tmp_path, monkeypatch):
 
     args = parse_arguments(
         [
-            "-j", "plate_new",
+            "-j", new_part,
             "--x_fields", "param1", "param2",
             "--y_fields", "output1", "output2",
             "--user_constraints", '{"param1": [0.0, 2.0], "param2": [0.0, 2.0]}',
@@ -186,7 +188,7 @@ def test_moe_reads_geometry_through_simulation_hook(tmp_path, monkeypatch):
             "--output", str(output),
             "--result_folder", str(tmp_path / "results"),
             "--log_file", str(tmp_path / "ensima.log"),
-            "--geometry_path", "plate_new",
+            "--geometry_path", new_part,
             "--new_expert_start", "2",
             "--iterations", "3",
             "--x_space_n_samples", "100",
@@ -200,6 +202,12 @@ def test_moe_reads_geometry_through_simulation_hook(tmp_path, monkeypatch):
         simulation_class=NamedGeometryToySimulation,
         file_modifier_class=ToyFileModifier,
     )
+    return output
+
+
+def test_moe_reads_geometry_through_simulation_hook(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    output = _run_moe(tmp_path, "plate_new")
 
     # the known parts and the new part were all read through the hook
     assert {"plate_a", "plate_b", "plate_new"} <= set(READ)
@@ -210,3 +218,27 @@ def test_moe_reads_geometry_through_simulation_hook(tmp_path, monkeypatch):
     assert new.sum() == 3
     for (p1, p2), (o1, o2) in zip(x[new], y[new]):
         assert (o1, o2) == pytest.approx(_toy_outputs(p1, p2), abs=1e-5)
+
+
+def test_new_part_named_like_part_of_a_known_name(tmp_path, monkeypatch):
+    """
+    The new part "plate" has no data, although "plate" is part of the known
+    names "plate_a" and "plate_b": the MoE must not mistake their rows for
+    its own and fall back to a single model.
+    """
+    monkeypatch.chdir(tmp_path)
+    modes = []
+    create_experts = MoEPointNetSystem.create_experts
+
+    def spy(self):
+        modes.append(self.mode)
+        return create_experts(self)
+
+    monkeypatch.setattr(MoEPointNetSystem, "create_experts", spy)
+    output = _run_moe(tmp_path, "plate")
+
+    assert modes and "fallback" not in modes
+    _, _, types = read_data_type(
+        str(output), ["param1", "param2"], ["output1", "output2"], log_level="WARNING"
+    )
+    assert (types == "plate").sum() == 3
