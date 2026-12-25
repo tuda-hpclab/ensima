@@ -74,6 +74,34 @@ def read_dat(path: str) -> dict:
     return {"loaded": loaded, "final": final, "max_peeq": max_peeq}
 
 
+def read_nodes(path: str) -> np.ndarray:
+    """
+    Node coordinates (N, 3) from the ``*NODE`` blocks of a CalculiX input file.
+
+    Lines starting with ``**`` are comments; a line starting with ``*`` ends
+    the block. 2D nodes get z = 0.
+
+    Raises:
+        ValueError: if the file has no nodes.
+    """
+    points = []
+    in_block = False
+    with open(path) as f:
+        for line in f:
+            text = line.strip()
+            if not text or text.startswith("**"):
+                continue
+            if text.startswith("*"):
+                in_block = text.split(",")[0].strip().upper() == "*NODE"
+                continue
+            if in_block:
+                values = [float(v) for v in text.split(",")[1:4] if v.strip()]
+                points.append(values + [0.0] * (3 - len(values)))
+    if not points:
+        raise ValueError(f"No *NODE block found in {path}")
+    return np.array(points)
+
+
 class CalculixSimulation(BaseSimulation):
     """
     One optimization step:
@@ -153,6 +181,19 @@ class CalculixSimulation(BaseSimulation):
             return min(100.0, 100.0 * total / TOTAL_TIME)
         except (OSError, StopIteration, ValueError):
             return 0.0
+
+    @classmethod
+    def read_geometry(cls, source, log_level: str = "INFO") -> np.ndarray:
+        """
+        Point cloud of a part for the mixture of experts: the mesh nodes of its
+        CalculiX input file (``.inp``). Any other file or array is read with
+        ENSIMA's generic reader.
+        """
+        if isinstance(source, (str, os.PathLike)) and str(source).lower().endswith(
+            ".inp"
+        ):
+            return read_nodes(str(source))
+        return super().read_geometry(source, log_level=log_level)
 
     def cleanup(self) -> None:
         for ext in (".inp", ".dat", ".frd", ".sta", ".cvg", ".12d"):

@@ -17,6 +17,7 @@ from argparse import Namespace
 import numpy as np
 
 from ensima.helpers.read_data import append_row
+from ensima.helpers.read_geometry import read_geometry
 
 
 class BaseSimulation(ABC):
@@ -34,6 +35,9 @@ class BaseSimulation(ABC):
       iteration of ``main()`` (e.g. to start/stop a license server).
     * ``progress()``: how far the last ``run()`` got, in percent.
     * ``cleanup()``: remove temporary files of the last ``run()``.
+    * ``read_geometry(source)``: class method that turns a part geometry
+      (from ``parts`` or ``--geometry_path``) into an ``(N, 3)`` point cloud
+      for the mixture of experts. Override it for a tool-specific format.
 
     Class attributes:
 
@@ -95,6 +99,25 @@ class BaseSimulation(ABC):
     @classmethod  # noqa: B027
     def after_optimization(cls, args: Namespace) -> None:
         """Called once after the optimization loop ends (also on errors)."""
+
+    @classmethod
+    def read_geometry(cls, source, log_level: str = "INFO") -> np.ndarray:
+        """
+        Point cloud of a part geometry, used by the mixture of experts.
+
+        Args:
+            source:    an entry of ``parts`` or ``--geometry_path``: a file path
+                       or an ``(N, 3)`` array.
+            log_level: logging level.
+
+        Returns:
+            np.ndarray of shape ``(N, 3)``.
+
+        The default reads every format of
+        ``ensima.helpers.read_geometry.read_geometry()`` (OpenForm ``.t52``,
+        point tables, ``.npy``, ``.stl``, ``.obj``).
+        """
+        return read_geometry(source, log_level=log_level)
 
     def progress(self) -> float:
         """Progress of the last ``run()`` in percent. Defaults to 100."""

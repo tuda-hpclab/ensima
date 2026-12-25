@@ -48,6 +48,7 @@ test_gpus.py
 test/[0-9]*/
 test/log.out
 [0-9]*/
+!examples/openfoam_simulation/diffuser/0/
 dummy.json
 
 # Artifacts — exclude large binary/generated files, keep JSON/CSV/MD

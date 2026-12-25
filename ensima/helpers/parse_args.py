@@ -191,7 +191,11 @@ def parse_arguments(arg_list: object = None) -> Namespace:
         "-g",
         type=str,
         default=None,
-        help="Absolute path to the geometry_path (.t52) file that stores the geometry.",
+        help=(
+            "Geometry of the new part, needed for the mixture of experts: a .t52 "
+            "(OpenForm), .csv/.xyz/.txt/.dat point table, .npy, .stl or .obj file, "
+            "or any format the simulation's read_geometry() reads."
+        ),
     )
 
     parser.add_argument(

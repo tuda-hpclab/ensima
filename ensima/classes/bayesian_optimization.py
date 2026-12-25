@@ -49,7 +49,6 @@ from ensima.helpers.read_data import (
     read_data,
     read_data_type,
 )
-from ensima.helpers.read_geometry import read_coordinates_from_file
 from ensima.helpers.serilaize import to_json_serializable
 from ensima.helpers.units import convert_seconds_to_hms, format_with_units
 
@@ -91,7 +90,9 @@ class BayesianOptimization:
             objective_function (callable, optional): The objective function to optimize. Defaults to None.
             optimizer_restart (int, optional): Number of restarts allowed for optimizer. Defaults to 5.
             type_filter (bool,optional): in case the data was filtered by type (read_data_type was used). Defaults to False.
-            parts (list of tuple[str, str]):  list containing the job name and the path to the .t52 geo file
+            parts (list of tuple[str, str]):  list containing the job name and the geometry of
+                each part: a file in any format the simulation's ``read_geometry()`` reads
+                (by default .t52, .csv/.xyz/.txt/.dat, .npy, .stl, .obj) or an (N, 3) array
             device (str): Torch device to use (e.g., "cpu", "cuda", or "auto"). Default "auto". Works only if torch is set for training in model.py
             backend (str): Torch backend to use (e.g., "torch" or "sklearn"). Default "torch" as it works better
 
@@ -239,11 +240,11 @@ class BayesianOptimization:
             geometry = []
             train_points = {}
             model_settings = {}
+            # the simulation decides how its geometry files are read
+            read_part_geometry = self._simulation_class.read_geometry
             for part, geometry_path in parts:
                 # Extract the geometry
-                coords = read_coordinates_from_file(
-                    geometry_path, log_level=args.log_level
-                )
+                coords = read_part_geometry(geometry_path, log_level=args.log_level)
                 if len(coords) > 0:
                     geo_x = coords[:, 0]
                     geo_y = coords[:, 1]
@@ -280,7 +281,12 @@ class BayesianOptimization:
                 args=args,
                 sample_mode=self.args.sample_mode,
             )
-            self.model.set_geometry_path(args.geometry_path)
+            if args.geometry_path is None:
+                raise ValueError(
+                    "A mixture of experts needs the geometry of the new part "
+                    "(--geometry_path)"
+                )
+            self.model.set_geometry_path(args.geometry_path, reader=read_part_geometry)
             self.model.set_gating_mode(True)  # True is soft, False is hard gating
 
         if self.args.energy_estimation:

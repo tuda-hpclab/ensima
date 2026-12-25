@@ -1,0 +1,21 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  ENSIMA OpenFOAM example: laminar flow through a 2D planar diffuser
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      designDict;
+}
+
+// Design parameters, written by ENSIMA (OpenfoamFileModifier).
+// Lengths are in units of the inlet height h = 1.
+
+area_ratio       2.0;   // outlet height / inlet height
+diffuser_length  4.0;   // length of the diverging section
+
+// Fixed shape of the part (not optimized). The defaults give a symmetric
+// diffuser; the mixture-of-experts example (run_moe.py) varies them per part.
+top_fraction     0.5;   // share of the widening on the upper wall (0: one-sided)
+outlet_length    4.0;   // length of the straight outlet channel

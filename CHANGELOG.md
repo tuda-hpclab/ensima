@@ -4,7 +4,15 @@ All notable changes to `ensima` are listed here. Versions follow [semantic versi
 
 ## [Unreleased]
 
+### Added
+- The mixture of experts works with any simulation: part geometries are read with the new `BaseSimulation.read_geometry()` hook. Its default, `read_geometry()`, reads OpenForm `.t52`, point tables (`.csv`, `.xyz`, `.txt`, `.dat`), `.npy`, `.stl` and `.obj` files, and `(N, 3)` arrays. See [doc/custom_simulation.md](doc/custom_simulation.md#8-mixture-of-experts-with-a-custom-simulation).
+- Example with the open-source CFD code OpenFOAM in `examples/openfoam_simulation/`: a laminar 2D diffuser whose mesh is rebuilt for every design, run in Docker or a native installation. Includes a mixture-of-experts run on a new diffuser family (`run_moe.py`) and tests in `test/test_openfoam_simulation.py`.
+- Mixture-of-experts run with CalculiX on a new strip size (`examples/calculix_simulation/run_moe.py`); the geometry is read from the nodes of each part's `.inp` file.
+- Tests for the geometry formats and the geometry hook in `test/test_read_geometry.py`.
+
 ### Fixed
+- `main()` could keep a part without rows in the results CSV when it directly followed another such part (the list was changed while looping over it).
+- A mixture of experts without `--geometry_path` now stops with a clear error.
 - `test_read_dat` changed a file in `artifacts/` and then ran `git restore` and `git clean` on the whole folder, which discarded any local changes there. It now edits a temporary copy.
 
 ## [0.1.0] - 2026-12-23

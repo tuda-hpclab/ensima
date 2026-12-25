@@ -4,16 +4,17 @@ ENSIMA is not limited to OpenForm. Any simulation can be plugged in by subclassi
 
 ## Examples
 
-Two runnable examples show the whole integration: simulation and file-modifier classes, custom arguments and a run script.
+Three runnable examples show the whole integration: simulation and file-modifier classes, custom arguments and a run script.
 
-| | [`examples/custom_simulation/`](../examples/custom_simulation/) | [`examples/calculix_simulation/`](../examples/calculix_simulation/) |
-|---|---|---|
-| Solver | A toy Python script with a closed-form result | [CalculiX](http://www.calculix.de/), an open-source finite element solver |
-| Model | Two formulas | A steel strip bent by a punch force and released: elastic-plastic, large deformation, springback |
-| Parameters → outputs | `param1`, `param2` → `output1`, `output2` | `yield_stress`, `punch_force` → `shape_error`, `max_peeq` |
-| Time per run | Instant (`--solver_delay` to slow it down) | 1–10 s |
-| Needs | Nothing | CalculiX, see [below](#installing-calculix) |
-| Tests | [`test/test_custom_simulation.py`](../test/test_custom_simulation.py) | [`test/test_calculix_simulation.py`](../test/test_calculix_simulation.py) (solver tests skipped without CalculiX) |
+| | [`examples/custom_simulation/`](../examples/custom_simulation/) | [`examples/calculix_simulation/`](../examples/calculix_simulation/) | [`examples/openfoam_simulation/`](../examples/openfoam_simulation/) |
+|---|---|---|---|
+| Solver | A toy Python script with a closed-form result | [CalculiX](http://www.calculix.de/), an open-source finite element solver | [OpenFOAM](https://www.openfoam.com/), an open-source CFD code |
+| Model | Two formulas | A steel strip bent by a punch force and released: elastic-plastic, large deformation, springback | Laminar flow (Re = 500) through a 2D planar diffuser; the mesh is rebuilt for every design |
+| Parameters → outputs | `param1`, `param2` → `output1`, `output2` | `yield_stress`, `punch_force` → `shape_error`, `max_peeq` | `area_ratio`, `diffuser_length` → `neg_pressure_recovery`, `outlet_nonuniformity` |
+| Time per run | Instant (`--solver_delay` to slow it down) | 1–10 s | 2–20 s |
+| Needs | Nothing | CalculiX, see [below](#installing-calculix) | Docker (image `opencfd/openfoam-run:2406`, pulled on the first run) or a sourced OpenFOAM |
+| Mixture of experts | [`test/test_read_geometry.py`](../test/test_read_geometry.py) | `run_moe.py`, see [section 8](#8-mixture-of-experts-with-a-custom-simulation) | `run_moe.py`, see [section 8](#8-mixture-of-experts-with-a-custom-simulation) |
+| Tests | [`test/test_custom_simulation.py`](../test/test_custom_simulation.py) | [`test/test_calculix_simulation.py`](../test/test_calculix_simulation.py) (solver tests skipped without CalculiX) | [`test/test_openfoam_simulation.py`](../test/test_openfoam_simulation.py) (solver tests skipped without OpenFOAM) |
 
 Start with the toy example to see the interface; read the CalculiX example to see what wrapping a real solver takes ([walkthrough](#6-wrapping-a-real-solver-the-calculix-example)).
 
@@ -21,6 +22,9 @@ Start with the toy example to see the interface; read the CalculiX example to se
 python examples/custom_simulation/run.py                         # serial
 python examples/custom_simulation/run.py --parallel_samples 2    # parallel
 python examples/calculix_simulation/run.py --parallel_samples 2  # needs CalculiX
+python examples/openfoam_simulation/run.py --parallel_samples 2  # needs Docker or OpenFOAM
+python examples/calculix_simulation/run_moe.py                   # mixture of experts, CalculiX
+python examples/openfoam_simulation/run_moe.py                   # mixture of experts, OpenFOAM
 ```
 
 Each run script copies its templates into a working directory (`--workdir`, default `./<example>_run`) and continues from the results collected there.
@@ -315,6 +319,51 @@ pytest test/test_calculix_simulation.py
 ```
 
 Without CalculiX, the test file still runs its unit tests and skips the two that need the solver.
+
+---
+
+## 7. A second real solver: the OpenFOAM example
+
+[`examples/openfoam_simulation/`](../examples/openfoam_simulation/) optimizes a laminar 2D diffuser with OpenFOAM's `blockMesh` and `simpleFoam`. It follows the CalculiX example, with three differences worth knowing when wrapping a solver of your own:
+
+- **The input is a folder, not a file.** The case template `diffuser/` is copied to `<jobname>_<iteration>/` for every run. The design parameters are entries of the OpenFOAM dictionary `system/designDict`; `system/blockMeshDict` includes it and computes the geometry with `#eval`, so every design gets a new mesh.
+- **The solver runs in a container.** By default `run()` streams the case into `docker run -i opencfd/openfoam-run:2406` and gets the logs and `postProcessing/` back as a tar archive on stdout, so no folder is mounted. `--foam_image native` runs a sourced OpenFOAM installation instead; `--docker` sets the Docker command (e.g. `podman`). `before_optimization()` pulls the image once if it is missing.
+- **Convergence is part of the result.** A run that does not reach the residual controls of `system/fvSolution` within 6000 iterations counts as failed and returns NaN, like a crashed run. Very short, very wide diffusers separate strongly and do not converge, which is why `diffuser_length` starts at 1.5.
+
+Both outputs are minimized: `neg_pressure_recovery` is −Cp with Cp = (p_outlet − p_inlet) / (½U²), and `outlet_nonuniformity` is one minus the uniformity index of the outlet velocity. They conflict, since wider diffusers recover more pressure but separate and leave a skewed outlet profile.
+
+---
+
+## 8. Mixture of experts with a custom simulation
+
+The mixture of experts (MoE) trains one expert per known part and weights them by how similar each part's geometry is to the new part. It needs, in addition to the steps above:
+
+1. **A labeled results CSV**: a `type` column holding the part (job) name of every row. `append_result()` fills it with `--jobname`, so new rows are labeled automatically.
+2. **The geometry of every part**: `main(args, parts=[(name, geometry), ...])` for the known parts and `--geometry_path` for the new one (`--jobname`). Parts without rows in the CSV are skipped.
+
+A geometry is a file or an `(N, 3)` array of points. The simulation class reads it with its `read_geometry()` class method; the default, `ensima.helpers.read_geometry.read_geometry()`, picks the format from the file extension:
+
+| Extension | Format |
+|---|---|
+| `.t52` | OpenForm geometry |
+| `.csv`, `.xyz`, `.txt`, `.dat` | One point per line: x, y and optionally z, separated by commas, semicolons or white space; header and comment lines (`#`, `$`, `//`) are skipped |
+| `.npy` | NumPy array of shape `(N, 2)` or `(N, 3)` |
+| `.stl` | ASCII or binary STL (the triangle vertices) |
+| `.obj` | Wavefront OBJ (the `v` vertices) |
+
+Two-dimensional points get z = 0. For any other format, override the hook:
+
+```python
+class MySimulation(BaseSimulation):
+    @classmethod
+    def read_geometry(cls, source, log_level="INFO"):
+        return my_mesh_reader(source)  # (N, 3) array
+```
+
+Both solver examples include a complete MoE run. In each, a training CSV `results_moe.csv` (created by `make_moe_data.py`) holds runs of three parts, and a fourth part is new and has no data. After `--new_expert_start` runs of the new part, the MoE trains an expert of its own for it.
+
+- [`examples/calculix_simulation/run_moe.py`](../examples/calculix_simulation/run_moe.py): the parts are steel strips of four sizes (45 or 50 mm long, 1.0 or 1.1 mm thick; see `ccx_moe_parts.py`), and the new part is `short_thick`. The punch force ranges over 5–12 N here, so that every size bends permanently somewhere in the search space. Each part has its own input file `<part>.inp`, and `CalculixSimulation.read_geometry()` reads the nodes of its `*NODE` block.
+- [`examples/openfoam_simulation/run_moe.py`](../examples/openfoam_simulation/run_moe.py): the parts are four diffuser families with a fixed shape each (symmetric or one-sided widening, short or long outlet channel; see `moe_parts.py`). `results_moe.csv` holds runs of three of them, created by `make_moe_data.py`; the new part is `one_sided_long`. Every part's case is meshed once, and `OpenfoamSimulation.read_geometry()` reads its point cloud from OpenFOAM's native mesh file `constant/polyMesh/points`.
 
 ---
 

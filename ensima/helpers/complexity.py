@@ -14,7 +14,7 @@ https://github.com/tuda-hpclab/ensima/blob/main/LICENSE
 import numpy as np
 
 from ensima.classes.logger import Logger
-from ensima.helpers.read_geometry import read_coordinates_from_file
+from ensima.helpers.read_geometry import read_geometry
 
 logger = Logger(__name__, level="INFO").get()
 
@@ -23,7 +23,7 @@ def compute_complexity(parts):
     logger = Logger(__name__, level="INFO").get()
 
     for part, geometry_path in parts:
-        coords = read_coordinates_from_file(geometry_path, log_level="WARNING")
+        coords = read_geometry(geometry_path, log_level="WARNING")
         if len(coords) == 0:
             logger.warning(f"{part}: No coordinates found")
             continue

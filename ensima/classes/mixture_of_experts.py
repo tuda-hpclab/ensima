@@ -30,7 +30,7 @@ from ensima.classes.logger import Logger
 from ensima.helpers.clustering import cluster_embeddings
 from ensima.helpers.read_geometry import (
     preprocess_point_cloud,
-    read_coordinates_from_file,
+    read_geometry,
     uniform_vector,
 )
 
@@ -183,7 +183,8 @@ class MoEPointNetSystem:
         self.kmeans = None  # Add this line to hold the trained KMeans model
 
         # only used in function prediction as wrappers
-        self.geometry_path = None  # path to t52 file
+        self.geometry_path = None  # geometry of the new part (file or (N, 3) array)
+        self.geometry_reader = read_geometry  # turns geometry_path into points
         self.soft = None
 
         # for training, we need to know which experts should be trained
@@ -745,8 +746,25 @@ class MoEPointNetSystem:
         total = sum(w for _, w in survivors)
         return [(label, w / total) for (label, w) in survivors]
 
-    def set_geometry_path(self, geometry_path):
+    def set_geometry_path(self, geometry_path, reader=None):
+        """
+        Set the geometry of the new part.
+
+        Args:
+            geometry_path: geometry file or ``(N, 3)`` array of the new part.
+            reader: callable ``reader(geometry_path, log_level=...)`` that returns
+                an ``(N, 3)`` point cloud. Defaults to ``read_geometry()``, which
+                picks the format from the file extension; pass the simulation's
+                ``read_geometry`` class method for a tool-specific format.
+        """
         self.geometry_path = geometry_path
+        if reader is not None:
+            self.geometry_reader = reader
+        self.geo_for_prediction = None
+
+    def read_new_geometry(self) -> np.ndarray:
+        """Point cloud of the new part, read with ``geometry_reader``."""
+        return self.geometry_reader(self.geometry_path, log_level=self.log_level)
 
     def set_gating_mode(self, soft: bool) -> None:
         if "fallback" not in self.mode:
@@ -767,9 +785,7 @@ class MoEPointNetSystem:
         if self.soft is None:
             raise ValueError("Gating mode not set.")
         if self.geo_for_prediction is None:
-            coords = read_coordinates_from_file(
-                self.geometry_path, log_level=self.log_level
-            )
+            coords = self.read_new_geometry()
             if len(coords) > 0:
                 geo_x = coords[:, 0]
                 geo_y = coords[:, 1]
@@ -805,9 +821,7 @@ class MoEPointNetSystem:
             self.geo_points = []
             self.train_points = {}
             self.model_settings[self.name] = settings
-            coords = read_coordinates_from_file(
-                self.geometry_path, log_level=self.log_level
-            )
+            coords = self.read_new_geometry()
             self.geo_points.append(
                 (coords[:, 0], coords[:, 1], coords[:, 2], self.name)
             )

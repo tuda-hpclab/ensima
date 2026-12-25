@@ -32,7 +32,8 @@ sys.path.insert(0, EXAMPLE_DIR)
 
 from ccx_args import parse_arguments  # noqa: E402
 from ccx_file_modifier import CalculixFileModifier  # noqa: E402
-from ccx_simulation import CalculixSimulation, read_dat  # noqa: E402
+from ccx_moe_parts import NEW_PART, PARTS, prepare_part  # noqa: E402
+from ccx_simulation import CalculixSimulation, read_dat, read_nodes  # noqa: E402
 
 from ensima.helpers.read_data import read_data_type  # noqa: E402
 
@@ -242,6 +243,42 @@ def test_failed_solver_gives_nan_row(workdir):
     assert glob.glob(str(workdir / "strip_1.*")) == []
 
 
+def test_read_nodes(tmp_path):
+    path = tmp_path / "part.inp"
+    path.write_text(
+        "** comment\n*NODE, NSET=NALL\n1, 0.0, 0.0, 0.0\n2, 1.0, 2.0\n"
+        "*ELEMENT, TYPE=C3D8\n1, 1, 2, 1, 2, 1, 2, 1, 2\n"
+        "*node\n** another comment\n3, 4.0, 5.0, 6.0\n"
+    )
+    np.testing.assert_array_equal(
+        read_nodes(str(path)), [[0, 0, 0], [1, 2, 0], [4, 5, 6]]
+    )
+    (tmp_path / "empty.inp").write_text("*STEP\n*END STEP\n")
+    with pytest.raises(ValueError):
+        read_nodes(str(tmp_path / "empty.inp"))
+
+
+def test_read_geometry_of_the_parts(tmp_path):
+    """Every part's geometry is its mesh: same node count, its own size."""
+    for part, size in PARTS.items():
+        points = CalculixSimulation.read_geometry(prepare_part(str(tmp_path), part))
+        assert points.shape == (410, 3)
+        np.testing.assert_allclose(
+            points.max(axis=0), [size["length"], 5.0, size["thickness"]]
+        )
+    # other formats go to ENSIMA's generic reader
+    (tmp_path / "part.csv").write_text("0,0,0\n1,1,1\n")
+    assert CalculixSimulation.read_geometry(str(tmp_path / "part.csv")).shape == (2, 3)
+
+
+def test_moe_data_covers_the_known_parts():
+    _, y, types = read_data_type(
+        os.path.join(EXAMPLE_DIR, "results_moe.csv"), X_FIELDS, Y_FIELDS, "WARNING"
+    )
+    assert set(types) == set(PARTS) - {NEW_PART}
+    assert np.isfinite(y).all()
+
+
 # --------------------------------------------------------------------------- #
 # end-to-end tests with the real solver
 # --------------------------------------------------------------------------- #
@@ -285,3 +322,37 @@ def test_parallel_run_rows_match_their_parameters(workdir):
         sim = CalculixSimulation(args, xi[None, :])
         expected = sim.outputs(read_dat(str(check / "strip.dat")))
         np.testing.assert_allclose(yi, expected[0], rtol=1e-5, atol=1e-9)
+
+
+@needs_ccx
+def test_moe_run_on_new_part(tmp_path):
+    """
+    Mixture of experts: the new part has no data; its geometry (the nodes of
+    its input file) and those of the known parts are read through
+    CalculixSimulation.read_geometry().
+    """
+    command = [
+        sys.executable,
+        os.path.join(EXAMPLE_DIR, "run_moe.py"),
+        "--workdir", str(tmp_path),
+        "--iterations", "3",
+        "--new_expert_start", "2",
+        "--x_space_n_samples", "200",
+        "--epochs", "20",
+        "--log_level", "WARNING",
+    ]  # fmt: skip
+    env = dict(os.environ, PYTHONPATH=REPO_ROOT)
+    result = subprocess.run(
+        command, cwd=tmp_path, env=env, capture_output=True, text=True, timeout=900
+    )
+    assert result.returncode == 0, result.stderr[-3000:]
+
+    for part in PARTS:
+        assert (tmp_path / f"{part}.inp").exists()
+    x, y, types = read_data_type(
+        str(tmp_path / "results_moe.csv"), X_FIELDS, Y_FIELDS, "WARNING"
+    )
+    assert (types == NEW_PART).sum() == 3
+    assert np.isfinite(y).all()
+    # run files were cleaned up
+    assert glob.glob(str(tmp_path / f"{NEW_PART}_*")) == []

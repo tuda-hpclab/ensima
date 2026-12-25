@@ -1,0 +1,36 @@
+$---------------------------------------------------------------
+$ Training data of the OpenFOAM mixture-of-experts example
+$ Laminar 2D diffusers at Re = 500, solved with simpleFoam
+$ Created by make_moe_data.py; one block of rows per part (type)
+$
+$ Input parameters:
+$ area_ratio            : outlet height / inlet height
+$ diffuser_length       : length of the diverging section in inlet heights
+$
+$ Output targets (both minimized):
+$ neg_pressure_recovery : -Cp, Cp = (p_outlet - p_inlet) / (0.5 U^2)
+$ outlet_nonuniformity  : 1 - uniformity index of the outlet velocity
+$
+$ Row Format:
+$ type , area_ratio , diffuser_length , neg_pressure_recovery , outlet_nonuniformity ,
+$---------------------------------------------------------------
+START
+symmetric , 1.4 , 2.0 , 0.1592630582 , 0.19307249299999996
+symmetric , 2.6 , 2.5 , 0.249586524 , 0.54908484
+symmetric , 1.8 , 4.0 , 0.001032597524 , 0.265137486
+symmetric , 2.9 , 5.5 , 0.1812236422 , 0.566110414
+symmetric , 1.3 , 7.0 , 0.485441792 , 0.19405861000000002
+symmetric , 2.2 , 9.0 , -0.0206624562 , 0.326474976
+symmetric_long , 1.4 , 2.0 , 0.221906414 , 0.18815029699999997
+symmetric_long , 2.6 , 2.5 , 0.0422506442 , 0.40136592800000004
+symmetric_long , 1.8 , 4.0 , -0.0238936838 , 0.23303247800000004
+symmetric_long , 2.9 , 5.5 , 0.028249639 , 0.448102584
+symmetric_long , 1.3 , 7.0 , 0.568006942 , 0.19193311199999996
+symmetric_long , 2.2 , 9.0 , nan , nan
+one_sided , 1.4 , 2.0 , 0.174789635 , 0.19636217199999995
+one_sided , 2.6 , 2.5 , 0.1849272606 , 0.446227838
+one_sided , 1.8 , 4.0 , 0.0487564192 , 0.278157309
+one_sided , 2.9 , 5.5 , 0.1404942594 , 0.47922991800000003
+one_sided , 1.3 , 7.0 , 0.485961706 , 0.19411662900000004
+one_sided , 2.2 , 9.0 , -0.000357986008 , 0.333702394
+END

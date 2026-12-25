@@ -1,0 +1,21 @@
+$---------------------------------------------------------------
+$ Results of the OpenFOAM diffuser case (diffuser/)
+$ Laminar 2D planar diffuser at Re = 500, solved with simpleFoam
+$
+$ Input parameters:
+$ area_ratio            : outlet height / inlet height
+$ diffuser_length       : length of the diverging section in inlet heights
+$
+$ Output targets (both minimized):
+$ neg_pressure_recovery : -Cp, Cp = (p_outlet - p_inlet) / (0.5 U^2)
+$ outlet_nonuniformity  : 1 - uniformity index of the outlet velocity
+$
+$ Row Format:
+$ area_ratio , diffuser_length , neg_pressure_recovery , outlet_nonuniformity ,
+$---------------------------------------------------------------
+START
+1.5 , 3.0 , 0.107140 , 0.207492
+2.5 , 8.0 , 0.065406 , 0.440546
+2.0 , 5.0 , 0.018014 , 0.321647
+2.8 , 2.5 , 0.265817 , 0.585792
+END

@@ -186,7 +186,7 @@ ensima/
     ├── parse_results.py          Parses OpenForm simulation output
     ├── plot.py                   Plotting utilities
     ├── read_data.py              CSV/data loading
-    ├── read_geometry.py          Reads .t52 geometry files
+    ├── read_geometry.py          Reads part geometries (.t52, point tables, .npy, .stl, .obj)
     ├── serilaize.py              JSON serialization helpers
     └── units.py                  Unit conversion utilities
 
@@ -212,14 +212,29 @@ examples/
     ├── toy_solver.py                      Stand-in for an external simulator
     ├── toy.cfg                            Input file template
     └── results.csv                        Results CSV template
-└── calculix_simulation/                   ENSIMA with the CalculiX finite element solver
+├── calculix_simulation/                   ENSIMA with the CalculiX finite element solver
     ├── run.py                             Run script (copies templates into a working dir)
-    ├── ccx_simulation.py                  BaseSimulation subclass running ccx, .dat reader
+    ├── ccx_simulation.py                  BaseSimulation subclass running ccx, .dat and node readers
     ├── ccx_file_modifier.py               BaseFileModifier subclass for the .inp file
     ├── ccx_args.py                        Extra command-line arguments (--ccx, ...)
-    ├── make_mesh.py                       Generates strip.inp
+    ├── run_moe.py                         Mixture of experts on a new strip size
+    ├── ccx_moe_parts.py                   Strip sizes (parts) of the MoE example
+    ├── make_moe_data.py                   Creates results_moe.csv with CalculiX runs
+    ├── make_mesh.py                       Generates strip.inp (and the strips of other sizes)
     ├── strip.inp                          CalculiX input template (bending and springback)
-    └── results.csv                        Results CSV with four CalculiX results
+    ├── results.csv                        Results CSV with four CalculiX results
+    └── results_moe.csv                    Labeled training data of three strip sizes
+└── openfoam_simulation/                   ENSIMA with the OpenFOAM CFD code (Docker or native)
+    ├── run.py                             Run script for the diffuser case
+    ├── run_moe.py                         Mixture of experts on a new diffuser family
+    ├── of_simulation.py                   BaseSimulation subclass running OpenFOAM, mesh reader
+    ├── of_file_modifier.py                BaseFileModifier subclass for system/designDict
+    ├── of_args.py                         Extra command-line arguments (--foam_image, ...)
+    ├── moe_parts.py                       Diffuser families (parts) of the MoE example
+    ├── make_moe_data.py                   Creates results_moe.csv with OpenFOAM runs
+    ├── diffuser/                          OpenFOAM case template (laminar 2D diffuser)
+    ├── results.csv                        Results CSV with four OpenFOAM results
+    └── results_moe.csv                    Labeled training data of three diffuser families
 
 
 ================================================================================
@@ -238,14 +253,16 @@ test/
 │   ├── ASaeule-Results_01.csv
 │   ├── BSaeule_DX56D-Results_01.csv
 │   └── Results-CylindricalCup_23-05-02.csv
-├── test_calculix_simulation.py  CalculiX example (solver tests skipped without ccx)
+├── test_calculix_simulation.py  CalculiX example incl. MoE (solver tests skipped without ccx)
 ├── test_csv_parser.py           Tests for CSV parsing utilities
 ├── test_custom_simulation.py    Custom simulation interface (serial, parallel, cold start)
 ├── test_license.py              Tests for license server management
 ├── test_moe.py                  Tests for Mixture of Experts model
+├── test_openfoam_simulation.py  OpenFOAM example incl. MoE (solver tests skipped without OpenFOAM)
 ├── test_optimization.py         Integration tests for the full BO workflow
 ├── test_pareto.py               Tests for Pareto frontier computation
 ├── test_progress.py             Tests for simulation progress watcher
+├── test_read_geometry.py        Geometry formats and the read_geometry() hook in a MoE run
 └── test_sample_space.py         Tests for search space construction
 
 

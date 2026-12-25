@@ -42,7 +42,8 @@ def main(
         type_filter: if the results CSV holds several parts, use only the rows of the
             current one. Applied automatically only when the CSV has a ``type`` column
             (filtered by ``--jobname``) or ``type_number`` is given.
-        parts: list of (jobname, geometry file) tuples. If given, a mixture of experts is used.
+        parts: list of (jobname, geometry) tuples. If given, a mixture of experts is used.
+            The geometry is read with ``simulation_class.read_geometry()``.
         type_number: part type number to filter by when the CSV is unlabeled.
         simulation_class: ``BaseSimulation`` subclass to run. Defaults to the built-in
             OpenForm ``Simulation``. Passing one always triggers a real run.
@@ -96,10 +97,15 @@ def main(
 
         if parts is not None:
             # remove parts that are not in the dataset for moe
+            kept = []
             for jobname, part in parts:
-                if jobname not in types:
-                    logger.warning(f"Skipping {part} because it is not in the dataset")
-                    parts.remove((jobname, part))
+                if jobname in types:
+                    kept.append((jobname, part))
+                else:
+                    logger.warning(
+                        f"Skipping part {jobname} because it is not in the dataset"
+                    )
+            parts = kept
 
         # take only one type or part and drop other (no moe)
         else:

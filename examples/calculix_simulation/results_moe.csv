@@ -1,0 +1,36 @@
+$---------------------------------------------------------------
+$ Training data of the CalculiX mixture-of-experts example
+$ Bending and springback of steel strips of different sizes (ccx_moe_parts.py)
+$ Created by make_moe_data.py; one block of rows per part (type)
+$
+$ Input parameters:
+$ yield_stress : initial yield stress of the strip material in MPa
+$ punch_force  : force pressing the free end down in N
+$
+$ Output targets (both minimized):
+$ shape_error  : |permanent deflection - 3 mm| after springback, in mm
+$ max_peeq     : largest equivalent plastic strain
+$
+$ Row Format:
+$ type , yield_stress , punch_force , shape_error , max_peeq ,
+$---------------------------------------------------------------
+START
+long_thin , 210.0 , 6.0 , 0.27186900000000014 , 0.006523431
+long_thin , 330.0 , 11.5 , 15.587710000000001 , 0.03621812
+long_thin , 260.0 , 8.0 , 6.3668689999999994 , 0.01824577
+long_thin , 300.0 , 5.5 , 2.9999999999998246 , 0.0
+long_thin , 230.0 , 10.0 , 24.83559 , 0.04981017
+long_thin , 280.0 , 9.5 , 13.676210000000001 , 0.03171763
+short_thin , 210.0 , 6.0 , 2.5766574 , 0.001370785
+short_thin , 330.0 , 11.5 , 7.12546 , 0.02442774
+short_thin , 260.0 , 8.0 , 1.182262 , 0.004861412
+short_thin , 300.0 , 5.5 , 2.99999998635608 , 0.0
+short_thin , 230.0 , 10.0 , 18.05519 , 0.04520066
+short_thin , 280.0 , 9.5 , 4.796178 , 0.01869039
+long_thick , 210.0 , 6.0 , 2.8433221 , 0.0005778876
+long_thick , 330.0 , 11.5 , 1.815544 , 0.0105685
+long_thick , 260.0 , 8.0 , 2.4759602000000003 , 0.001579702
+long_thick , 300.0 , 5.5 , 2.999999991063021 , 0.0
+long_thick , 230.0 , 10.0 , 16.3753 , 0.03779509
+long_thick , 280.0 , 9.5 , 0.12294399999999994 , 0.006528394
+END
